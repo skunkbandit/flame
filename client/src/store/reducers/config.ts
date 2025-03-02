@@ -13,6 +13,14 @@ const initialState: ConfigState = {
   loading: true,
   config: { ...configTemplate },
   customQueries: [],
+  apps: {
+    minColumns: 3,
+    maxColumns: 6,
+  },
+  bookmarks: {
+    minColumns: 3,
+    maxColumns: 6,
+  }
 };
 
 export const configReducer = (
