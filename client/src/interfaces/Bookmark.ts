@@ -10,4 +10,5 @@ export interface NewBookmark {
 
 export interface Bookmark extends Model, NewBookmark {
   orderId: number;
+  iconPath?: string | null;
 }

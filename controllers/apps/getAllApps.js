@@ -2,6 +2,7 @@ const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
 const { Sequelize } = require('sequelize');
 const loadConfig = require('../../utils/loadConfig');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 const { useKubernetes, useDocker } = require('./docker');
 
@@ -38,17 +39,19 @@ const getAllApps = asyncWrapper(async (req, res, next) => {
     where,
   });
 
+  const serializedApps = apps.map(attachIconPath);
+
   if (process.env.NODE_ENV === 'production') {
     // Set header to fetch containers info every time
     return res.status(200).setHeader('Cache-Control', 'no-store').json({
       success: true,
-      data: apps,
+      data: serializedApps,
     });
   }
 
   res.status(200).json({
     success: true,
-    data: apps,
+    data: serializedApps,
   });
 });
 

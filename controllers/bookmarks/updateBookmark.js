@@ -1,6 +1,7 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const ErrorResponse = require('../../utils/ErrorResponse');
 const Bookmark = require('../../models/Bookmark');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Update bookmark
 // @route     PUT /api/bookmarks/:id
@@ -36,7 +37,7 @@ const updateBookmark = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: bookmark,
+    data: attachIconPath(bookmark),
   });
 });
 

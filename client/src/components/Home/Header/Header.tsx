@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 // Redux
@@ -8,31 +8,40 @@ import { State } from '../../../store/reducers';
 // CSS
 import classes from './Header.module.css';
 
-// Components
-import { WeatherWidget } from '../../Widgets/WeatherWidget/WeatherWidget';
-
 // Utils
 import { getDateTime } from './functions/getDateTime';
 import { greeter } from './functions/greeter';
 
+const LazyWeatherWidget = lazy(() =>
+  import('../../Widgets/WeatherWidget/WeatherWidget').then((m) => ({
+    default: m.WeatherWidget,
+  }))
+);
+
 export const Header = (): JSX.Element => {
-  const { hideHeader, hideDate, showTime } = useSelector(
-    (state: State) => state.config.config
-  );
+  const {
+    loading: configLoading,
+    config: { hideHeader, hideDate, showTime, WEATHER_API_KEY },
+  } = useSelector((state: State) => state.config);
 
   const [dateTime, setDateTime] = useState<string>(getDateTime());
   const [greeting, setGreeting] = useState<string>(greeter());
 
   useEffect(() => {
-    let dateTimeInterval: NodeJS.Timeout;
+    const refreshMs = showTime ? 1000 : 60000;
 
-    dateTimeInterval = setInterval(() => {
+    setDateTime(getDateTime());
+    setGreeting(greeter());
+
+    const dateTimeInterval = window.setInterval(() => {
       setDateTime(getDateTime());
       setGreeting(greeter());
-    }, 1000);
+    }, refreshMs);
 
     return () => window.clearInterval(dateTimeInterval);
-  }, []);
+  }, [showTime]);
+
+  const weatherEnabled = !configLoading && Boolean(WEATHER_API_KEY);
 
   return (
     <header className={classes.Header}>
@@ -45,7 +54,11 @@ export const Header = (): JSX.Element => {
       {!hideHeader && (
         <span className={classes.HeaderMain}>
           <h1>{greeting}</h1>
-          <WeatherWidget />
+          {weatherEnabled && (
+            <Suspense fallback={null}>
+              <LazyWeatherWidget />
+            </Suspense>
+          )}
         </span>
       )}
     </header>

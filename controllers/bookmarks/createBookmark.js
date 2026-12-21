@@ -1,5 +1,6 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const Bookmark = require('../../models/Bookmark');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Create new bookmark
 // @route     POST /api/bookmarks
@@ -24,7 +25,7 @@ const createBookmark = asyncWrapper(async (req, res, next) => {
 
   res.status(201).json({
     success: true,
-    data: bookmark,
+    data: attachIconPath(bookmark),
   });
 });
 

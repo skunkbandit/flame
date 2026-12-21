@@ -2,6 +2,7 @@ const asyncWrapper = require('../../middleware/asyncWrapper');
 const Bookmark = require('../../models/Bookmark');
 const { Sequelize } = require('sequelize');
 const loadConfig = require('../../utils/loadConfig');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Get all bookmarks
 // @route     GET /api/bookmarks
@@ -24,7 +25,7 @@ const getAllBookmarks = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: bookmarks,
+    data: bookmarks.map(attachIconPath),
   });
 });
 

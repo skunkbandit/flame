@@ -2,6 +2,7 @@ const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
 const loadConfig = require('../../utils/loadConfig');
 const { resolveBoolean } = require('../../utils/authConfig');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Create new app
 // @route     POST /api/apps
@@ -26,7 +27,7 @@ const createApp = asyncWrapper(async (req, res, next) => {
 
   res.status(201).json({
     success: true,
-    data: app,
+    data: attachIconPath(app),
   });
 });
 

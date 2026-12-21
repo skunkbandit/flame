@@ -27,8 +27,12 @@ import { escapeRegex } from '../../utility';
 
 export const Home = (): JSX.Element => {
   const {
-    apps: { apps, loading: appsLoading },
-    bookmarks: { categories, loading: bookmarksLoading },
+    apps: { apps, loading: appsLoading, bootstrapped: appsBootstrapped },
+    bookmarks: {
+      categories,
+      loading: bookmarksLoading,
+      bootstrapped: bookmarksBootstrapped,
+    },
     config: { config },
     auth: { isAuthenticated },
   } = useSelector((state: State) => state);
@@ -46,19 +50,19 @@ export const Home = (): JSX.Element => {
     null | Category[]
   >(null);
 
-  // Load applications
+  // Load applications if not already bootstrapped at startup
   useEffect(() => {
-    if (!apps.length) {
+    if (!appsBootstrapped) {
       getApps();
     }
-  }, []);
+  }, [appsBootstrapped, getApps]);
 
-  // Load bookmark categories
+  // Load bookmark categories if not already bootstrapped at startup
   useEffect(() => {
-    if (!categories.length) {
+    if (!bookmarksBootstrapped) {
       getCategories();
     }
-  }, []);
+  }, [bookmarksBootstrapped, getCategories]);
 
   useEffect(() => {
     if (localSearch) {

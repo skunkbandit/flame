@@ -1,6 +1,7 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
 const ErrorResponse = require('../../utils/ErrorResponse');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Get single app
 // @route     GET /api/apps/:id
@@ -23,7 +24,7 @@ const getSingleApp = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: app,
+    data: attachIconPath(app),
   });
 });
 

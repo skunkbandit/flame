@@ -3,6 +3,7 @@ const Category = require('../../models/Category');
 const Bookmark = require('../../models/Bookmark');
 const { Sequelize } = require('sequelize');
 const loadConfig = require('../../utils/loadConfig');
+const { attachCategoryIconPaths } = require('../../utils/resolveMdiPath');
 
 // @desc      Get all categories
 // @route     GET /api/categories
@@ -39,14 +40,16 @@ const getAllCategories = asyncWrapper(async (req, res, next) => {
   });
 
   if (req.isAuthenticated) {
-    output = categories;
+    output = categories.map(attachCategoryIconPaths);
   } else {
     // filter out private bookmarks
     output = categories.map((c) => c.get({ plain: true }));
-    output = output.map((c) => ({
-      ...c,
-      bookmarks: c.bookmarks.filter((b) => b.isPublic),
-    }));
+    output = output.map((c) =>
+      attachCategoryIconPaths({
+        ...c,
+        bookmarks: c.bookmarks.filter((b) => b.isPublic),
+      })
+    );
   }
 
   res.status(200).json({

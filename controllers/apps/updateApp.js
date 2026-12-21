@@ -1,6 +1,7 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
 const ErrorResponse = require('../../utils/ErrorResponse');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Update app
 // @route     PUT /api/apps/:id
@@ -33,7 +34,7 @@ const updateApp = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: app,
+    data: attachIconPath(app),
   });
 });
 

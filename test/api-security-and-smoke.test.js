@@ -311,7 +311,62 @@ test('guest vs editor visibility, Authorization-Flame header contract, and expli
     }),
   });
   assert.equal(catRes.status, 201);
-  assert.equal((await catRes.json()).data.isPinned, false);
+  const createdCategory = (await catRes.json()).data;
+  assert.equal(createdCategory.isPinned, false);
+
+  // Server attaches pre-resolved MDI SVG iconPath on apps, bookmarks, and /api/icons/:name
+  assert.match(unpinnedPublic.iconPath || '', /^M\d/);
+
+  const customImageApp = (
+    await (
+      await request('/api/apps', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization-Flame': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: 'Custom Logo App',
+          url: 'https://custom.example.test',
+          icon: 'custom-logo.png',
+          isPublic: 1,
+        }),
+      })
+    ).json()
+  ).data;
+  assert.equal(customImageApp.iconPath, null);
+
+  const bmRes = await request('/api/bookmarks', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization-Flame': `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      name: 'Reference',
+      url: 'https://docs.example.test',
+      categoryId: createdCategory.id,
+      icon: 'mdi-book-open-outline',
+      isPublic: 1,
+    }),
+  });
+  assert.equal(bmRes.status, 201);
+  const createdBookmark = (await bmRes.json()).data;
+  assert.match(createdBookmark.iconPath || '', /^M\d/);
+
+  const categoriesWithIcons = (await (await request('/api/categories')).json())
+    .data;
+  const matchedCat = categoriesWithIcons.find(
+    (c) => c.id === createdCategory.id
+  );
+  assert.match(matchedCat.bookmarks[0].iconPath || '', /^M\d/);
+
+  const iconEndpointRes = await request('/api/icons/server-network');
+  assert.equal(iconEndpointRes.status, 200);
+  assert.match(iconEndpointRes.headers['cache-control'] || '', /max-age=86400/);
+  const iconEndpointBody = await iconEndpointRes.json();
+  assert.equal(iconEndpointBody.data.icon, 'mdiServerNetwork');
+  assert.match(iconEndpointBody.data.path || '', /^M\d/);
 });
 
 test('CVE-2026-100501: rate-limits repeated failed login attempts with 429 and Retry-After', async () => {

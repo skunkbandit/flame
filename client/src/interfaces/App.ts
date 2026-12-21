@@ -11,4 +11,5 @@ export interface NewApp {
 export interface App extends Model, NewApp {
   orderId: number;
   isPinned: boolean;
+  iconPath?: string | null;
 }
