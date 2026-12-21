@@ -1,12 +1,13 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const ErrorResponse = require('../../utils/ErrorResponse');
 const File = require('../../utils/File');
+const { dataPath } = require('../../utils/dataDir');
 
 // @desc      Create new theme
 // @route     POST /api/themes
 // @access    Private
 const addTheme = asyncWrapper(async (req, res, next) => {
-  const file = new File('data/themes.json');
+  const file = new File(dataPath('themes.json'));
   let content = JSON.parse(file.read());
 
   const themeNames = content.themes.map((t) => t.name);

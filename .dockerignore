@@ -1,6 +1,15 @@
 node_modules
+client/node_modules
+client/build
+.git
 .github
+.dev
+.env
+.env.*
+!.env.example
 public
 k8s
 skaffold.yaml
 data
+test
+tests

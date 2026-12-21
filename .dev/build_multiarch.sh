@@ -1,6 +1,7 @@
+IMAGE_REPO="${IMAGE_REPO:-ghcr.io/skunkbandit/flame}"
 docker buildx build \
-  --platform linux/arm/v7,linux/arm64,linux/amd64 \
+  --platform linux/arm64,linux/amd64 \
   -f .docker/Dockerfile.multiarch \
-  -t pawelmalak/flame:multiarch \
-  -t "pawelmalak/flame:multiarch$1" \
+  -t "$IMAGE_REPO:latest" \
+  -t "$IMAGE_REPO:${1:-multiarch}" \
   --push .

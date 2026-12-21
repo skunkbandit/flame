@@ -1,12 +1,13 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const ErrorResponse = require('../../utils/ErrorResponse');
 const File = require('../../utils/File');
+const { dataPath } = require('../../utils/dataDir');
 
 // @desc      Add custom search query
 // @route     POST /api/queries
-// @access    Public
+// @access    Private
 const addQuery = asyncWrapper(async (req, res, next) => {
-  const file = new File('data/customQueries.json');
+  const file = new File(dataPath('customQueries.json'));
   let content = JSON.parse(file.read());
 
   const prefixes = content.queries.map((q) => q.prefix);

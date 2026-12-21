@@ -1,11 +1,12 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const File = require('../../utils/File');
+const { dataPath } = require('../../utils/dataDir');
 
 // @desc      Delete query
 // @route     DELETE /api/queries/:prefix
-// @access    Public
+// @access    Private
 const deleteQuery = asyncWrapper(async (req, res, next) => {
-  const file = new File('data/customQueries.json');
+  const file = new File(dataPath('customQueries.json'));
   let content = JSON.parse(file.read());
 
   content.queries = content.queries.filter(

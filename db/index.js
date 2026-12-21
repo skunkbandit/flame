@@ -1,6 +1,7 @@
 const { Sequelize } = require('sequelize');
 const { join } = require('path');
 const Umzug = require('umzug');
+const { dataPath } = require('../utils/dataDir');
 
 // Utils
 const backupDB = require('./utils/backupDb');
@@ -9,7 +10,7 @@ const logger = new Logger();
 
 const sequelize = new Sequelize({
   dialect: 'sqlite',
-  storage: './data/db.sqlite',
+  storage: dataPath('db.sqlite'),
   logging: false,
 });
 
@@ -26,6 +27,12 @@ const umzug = new Umzug({
 
 const connectDB = async () => {
   try {
+    const dbFile = dataPath('db.sqlite');
+    sequelize.options.storage = dbFile;
+    if (sequelize.connectionManager && sequelize.connectionManager.config) {
+      sequelize.connectionManager.config.storage = dbFile;
+    }
+
     backupDB();
 
     await sequelize.authenticate();
@@ -48,4 +55,5 @@ const connectDB = async () => {
 module.exports = {
   connectDB,
   sequelize,
+  umzug,
 };

@@ -1,11 +1,12 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const File = require('../../utils/File');
+const { dataPath } = require('../../utils/dataDir');
 
 // @desc      Update theme
 // @route     PUT /api/themes/:name
-// @access    Public
+// @access    Private
 const updateTheme = asyncWrapper(async (req, res, next) => {
-  const file = new File('data/themes.json');
+  const file = new File(dataPath('themes.json'));
   let content = JSON.parse(file.read());
 
   let themeIdx = content.themes.findIndex((t) => t.name == req.params.name);

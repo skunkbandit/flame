@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { getJwtSigningKey } = require('../utils/authConfig');
 
 const auth = (req, res, next) => {
   const authHeader = req.header('Authorization-Flame');
@@ -11,7 +12,7 @@ const auth = (req, res, next) => {
 
   if (token) {
     try {
-      jwt.verify(token, process.env.SECRET);
+      jwt.verify(token, getJwtSigningKey(), { algorithms: ['HS256'] });
       tokenIsValid = true;
     } catch {}
   }

@@ -1,12 +1,15 @@
 const { readFile, writeFile } = require('fs/promises');
+const { join } = require('path');
+const { dataPath } = require('../dataDir');
 
 const normalizeTheme = async () => {
+  const configPath = dataPath('config.json');
   // open main config file
-  const configFile = await readFile('data/config.json', 'utf8');
+  const configFile = await readFile(configPath, 'utf8');
   const config = JSON.parse(configFile);
 
   // open default themes file
-  const themesFile = await readFile('utils/init/themes.json', 'utf8');
+  const themesFile = await readFile(join(__dirname, 'themes.json'), 'utf8');
   const { themes } = JSON.parse(themesFile);
 
   // find theme
@@ -19,7 +22,7 @@ const normalizeTheme = async () => {
     const normalizedTheme = `${p};${a};${b}`;
 
     await writeFile(
-      'data/config.json',
+      configPath,
       JSON.stringify({ ...config, defaultTheme: normalizedTheme })
     );
   }
