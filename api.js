@@ -35,7 +35,7 @@ api.get(/^\/(?!api)/, (req, res) => {
 });
 
 // Body parser
-api.use(express.json());
+api.use(express.json({ limit: '1mb' }));
 
 // Link controllers with routes
 api.use('/api/apps', require('./routes/apps'));
@@ -47,6 +47,7 @@ api.use('/api/queries', require('./routes/queries'));
 api.use('/api/auth', require('./routes/auth'));
 api.use('/api/themes', require('./routes/themes'));
 api.use('/api/icons', require('./routes/icons'));
+api.use('/api/backup', require('./routes/backup'));
 
 // Custom error handler
 api.use(errorHandler);

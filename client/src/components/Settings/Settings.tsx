@@ -18,6 +18,7 @@ import { AppDetails } from './AppDetails/AppDetails';
 import { StyleSettings } from './StyleSettings/StyleSettings';
 import { GeneralSettings } from './GeneralSettings/GeneralSettings';
 import { DockerSettings } from './DockerSettings/DockerSettings';
+import { BackupSettings } from './BackupSettings/BackupSettings';
 import { ProtectedRoute } from '../Routing/ProtectedRoute';
 
 // UI
@@ -70,6 +71,10 @@ export const Settings = (): JSX.Element => {
               component={DockerSettings}
             />
             <ProtectedRoute path="/settings/css" component={StyleSettings} />
+            <ProtectedRoute
+              path="/settings/backup"
+              component={BackupSettings}
+            />
             <Route path="/settings/app" component={AppDetails} />
           </Switch>
         </section>

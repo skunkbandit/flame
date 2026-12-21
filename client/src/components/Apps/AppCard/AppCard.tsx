@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import classes from './AppCard.module.css';
 import { Icon } from '../../UI';
 import { iconParser, isImage, isSvg, isUrl, urlParser } from '../../../utility';
@@ -8,10 +9,18 @@ import { State } from '../../../store/reducers';
 
 interface Props {
   app: App;
+  isSelected?: boolean;
 }
 
-export const AppCard = ({ app }: Props): JSX.Element => {
+export const AppCard = ({ app, isSelected = false }: Props): JSX.Element => {
   const { config } = useSelector((state: State) => state.config);
+  const cardRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (isSelected && cardRef.current) {
+      cardRef.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isSelected]);
 
   const [displayUrl, redirectUrl] = urlParser(app.url);
 
@@ -46,10 +55,14 @@ export const AppCard = ({ app }: Props): JSX.Element => {
 
   return (
     <a
+      ref={cardRef}
       href={redirectUrl}
       target={config.appsSameTab ? '' : '_blank'}
       rel="noreferrer"
-      className={classes.AppCard}
+      aria-current={isSelected ? 'true' : undefined}
+      className={`${classes.AppCard} ${
+        isSelected ? classes.AppCardSelected : ''
+      }`.trim()}
     >
       <div className={classes.AppCardIcon}>{iconEl}</div>
       <div className={classes.AppCardDetails}>

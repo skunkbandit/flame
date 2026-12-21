@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 
 // Redux
 import { useDispatch, useSelector } from 'react-redux';
@@ -17,10 +17,18 @@ import { iconParser, isImage, isSvg, isUrl, urlParser } from '../../../utility';
 interface Props {
   category: Category;
   fromHomepage?: boolean;
+  selectedBookmarkId?: number | null;
 }
 
 export const BookmarkCard = (props: Props): JSX.Element => {
-  const { category, fromHomepage = false } = props;
+  const { category, fromHomepage = false, selectedBookmarkId = null } = props;
+  const selectedRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (selectedBookmarkId !== null && selectedRef.current) {
+      selectedRef.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selectedBookmarkId]);
 
   const {
     config: { config },
@@ -87,11 +95,16 @@ export const BookmarkCard = (props: Props): JSX.Element => {
             }
           }
 
+          const isSelected = selectedBookmarkId === bookmark.id;
+
           return (
             <a
+              ref={isSelected ? selectedRef : undefined}
               href={redirectUrl}
               target={config.bookmarksSameTab ? '' : '_blank'}
               rel="noreferrer"
+              aria-current={isSelected ? 'true' : undefined}
+              className={isSelected ? classes.BookmarkSelected : ''}
               key={`bookmark-${bookmark.id}`}
             >
               {bookmark.icon && iconEl}

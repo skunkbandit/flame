@@ -29,6 +29,7 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
     if (appInUpdate) {
       setFormData({
         ...appInUpdate,
+        aliases: appInUpdate.aliases || '',
       });
     } else {
       setFormData(newAppTemplate);
@@ -76,6 +77,7 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
 
       data.append('name', formData.name);
       data.append('description', formData.description);
+      data.append('aliases', formData.aliases || '');
       data.append('url', formData.url);
       data.append('isPublic', `${formData.isPublic ? 1 : 0}`);
 
@@ -146,6 +148,22 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
         />
         <span>
           Optional - If description is not set, app URL will be displayed
+        </span>
+      </InputGroup>
+
+      {/* ALIASES */}
+      <InputGroup>
+        <label htmlFor="aliases">Search aliases</label>
+        <input
+          type="text"
+          name="aliases"
+          id="aliases"
+          placeholder="nas, ha, docs"
+          value={formData.aliases || ''}
+          onChange={(e) => inputChangeHandler(e)}
+        />
+        <span>
+          Optional - Comma or space-separated shortcuts for quick search
         </span>
       </InputGroup>
 

@@ -21,6 +21,7 @@ const useDocker = async (apps) => {
         `http://${host}/containers/json?{"status":["running"]}`,
         {
           socketPath: '/var/run/docker.sock',
+          timeout: 2000,
         }
       );
 
@@ -28,7 +29,8 @@ const useDocker = async (apps) => {
     } else {
       // Use custom host
       let { data } = await axios.get(
-        `http://${host}/containers/json?{"status":["running"]}`
+        `http://${host}/containers/json?{"status":["running"]}`,
+        { timeout: 2000 }
       );
 
       containers = data;

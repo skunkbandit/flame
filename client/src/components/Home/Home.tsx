@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect, useMemo, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 
 // Redux
@@ -8,7 +8,7 @@ import { bindActionCreators } from 'redux';
 import { actionCreators } from '../../store';
 
 // Typescript
-import { App, Category } from '../../interfaces';
+import { Category } from '../../interfaces';
 
 // UI
 import { Icon, Container, SectionHeadline, Spinner, Message } from '../UI';
@@ -23,7 +23,11 @@ import { SearchBar } from '../SearchBar/SearchBar';
 import { Header } from './Header/Header';
 
 // Utils
-import { escapeRegex } from '../../utility';
+import {
+  NavigableSearchTarget,
+  rankApps,
+  rankBookmarks,
+} from '../../utility';
 
 export const Home = (): JSX.Element => {
   const {
@@ -43,12 +47,11 @@ export const Home = (): JSX.Element => {
     dispatch
   );
 
-  // Local search query
-  const [localSearch, setLocalSearch] = useState<null | string>(null);
-  const [appSearchResult, setAppSearchResult] = useState<null | App[]>(null);
-  const [bookmarkSearchResult, setBookmarkSearchResult] = useState<
-    null | Category[]
-  >(null);
+  const [localSearch, setLocalSearch] = useState<string>('');
+  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+
+  const trimmedQuery = localSearch.trim();
+  const isSearching = trimmedQuery.length > 0;
 
   // Load applications if not already bootstrapped at startup
   useEffect(() => {
@@ -64,42 +67,95 @@ export const Home = (): JSX.Element => {
     }
   }, [bookmarksBootstrapped, getCategories]);
 
-  useEffect(() => {
-    if (localSearch) {
-      // Search through apps
-      setAppSearchResult([
-        ...apps.filter(({ name, description }) =>
-          new RegExp(escapeRegex(localSearch), 'i').test(
-            `${name} ${description}`
-          )
-        ),
-      ]);
-
-      // Search through bookmarks
-      const category = { ...categories[0] };
-
-      category.name = 'Search Results';
-      category.bookmarks = categories
-        .map(({ bookmarks }) => bookmarks)
-        .flat()
-        .filter(({ name }) =>
-          new RegExp(escapeRegex(localSearch), 'i').test(name)
-        );
-
-      setBookmarkSearchResult([category]);
-    } else {
-      setAppSearchResult(null);
-      setBookmarkSearchResult(null);
+  // Derive ranked results synchronously from live state so search entered while loading never stays stale
+  const appSearchResult = useMemo(() => {
+    if (!isSearching) {
+      return null;
     }
-  }, [localSearch]);
+    return rankApps(apps, trimmedQuery);
+  }, [isSearching, apps, trimmedQuery]);
+
+  const matchedBookmarks = useMemo(() => {
+    if (!isSearching) {
+      return null;
+    }
+    return rankBookmarks(categories, trimmedQuery);
+  }, [isSearching, categories, trimmedQuery]);
+
+  const bookmarkSearchResult = useMemo<Category[] | null>(() => {
+    if (!isSearching || !matchedBookmarks) {
+      return null;
+    }
+
+    return [
+      {
+        id: -1,
+        name: 'Search Results',
+        isPinned: true,
+        isPublic: true,
+        orderId: 0,
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+        bookmarks: matchedBookmarks,
+      },
+    ];
+  }, [isSearching, matchedBookmarks]);
+
+  const showAppsSection =
+    !config.hideApps &&
+    (isAuthenticated || isSearching || apps.some((a) => a.isPinned));
+
+  const showBookmarksSection =
+    !config.hideCategories &&
+    (isAuthenticated ||
+      (isSearching && (categories.length > 0 || (matchedBookmarks?.length ?? 0) > 0)) ||
+      categories.some((c) => c.isPinned));
+
+  const navigableTargets = useMemo<NavigableSearchTarget[]>(() => {
+    if (!isSearching) {
+      return [];
+    }
+
+    const targets: NavigableSearchTarget[] = [];
+
+    if (showAppsSection && appSearchResult) {
+      for (const app of appSearchResult) {
+        targets.push({ type: 'app', id: app.id, url: app.url });
+      }
+    }
+
+    if (showBookmarksSection && matchedBookmarks) {
+      for (const bookmark of matchedBookmarks) {
+        targets.push({
+          type: 'bookmark',
+          id: bookmark.id,
+          url: bookmark.url,
+        });
+      }
+    }
+
+    return targets;
+  }, [
+    isSearching,
+    showAppsSection,
+    appSearchResult,
+    showBookmarksSection,
+    matchedBookmarks,
+  ]);
+
+  const activeTarget =
+    navigableTargets.length > 0
+      ? navigableTargets[Math.min(selectedIndex, navigableTargets.length - 1)]
+      : null;
 
   return (
     <Container>
       {!config.hideSearch ? (
         <SearchBar
           setLocalSearch={setLocalSearch}
-          appSearchResult={appSearchResult}
-          bookmarkSearchResult={bookmarkSearchResult}
+          navigableTargets={navigableTargets}
+          selectedIndex={selectedIndex}
+          setSelectedIndex={setSelectedIndex}
         />
       ) : (
         <div></div>
@@ -108,6 +164,7 @@ export const Home = (): JSX.Element => {
       <Header />
 
       {!isAuthenticated &&
+      !isSearching &&
       !apps.some((a) => a.isPinned) &&
       !categories.some((c) => c.isPinned) ? (
         <Message>
@@ -118,7 +175,7 @@ export const Home = (): JSX.Element => {
         <></>
       )}
 
-      {!config.hideApps && (isAuthenticated || apps.some((a) => a.isPinned)) ? (
+      {showAppsSection ? (
         <Fragment>
           <SectionHeadline title="Applications" link="/applications" />
           {appsLoading ? (
@@ -131,7 +188,10 @@ export const Home = (): JSX.Element => {
                   : appSearchResult
               }
               totalApps={apps.length}
-              searching={!!localSearch}
+              searching={isSearching}
+              selectedAppId={
+                activeTarget?.type === 'app' ? activeTarget.id : null
+              }
             />
           )}
           <div className={classes.HomeSpace}></div>
@@ -140,8 +200,7 @@ export const Home = (): JSX.Element => {
         <></>
       )}
 
-      {!config.hideCategories &&
-      (isAuthenticated || categories.some((c) => c.isPinned)) ? (
+      {showBookmarksSection ? (
         <Fragment>
           <SectionHeadline title="Bookmarks" link="/bookmarks" />
           {bookmarksLoading ? (
@@ -156,8 +215,11 @@ export const Home = (): JSX.Element => {
                   : bookmarkSearchResult
               }
               totalCategories={categories.length}
-              searching={!!localSearch}
+              searching={isSearching}
               fromHomepage={true}
+              selectedBookmarkId={
+                activeTarget?.type === 'bookmark' ? activeTarget.id : null
+              }
             />
           )}
         </Fragment>
