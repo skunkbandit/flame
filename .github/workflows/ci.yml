@@ -41,13 +41,13 @@ jobs:
       - name: Install server dependencies
         run: npm ci
 
+      - name: Install client dependencies
+        run: npm --prefix client ci
+
       - name: Run server smoke, security, and SQLite migration tests
         run: npm test
         env:
           TZ: UTC
-
-      - name: Install client dependencies
-        run: npm --prefix client ci
 
       - name: Build production client bundle
         run: npm --prefix client run build
