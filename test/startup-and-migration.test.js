@@ -9,6 +9,19 @@ const Umzug = require('umzug');
 
 const repoRoot = path.resolve(__dirname, '..');
 const serverEntry = path.join(repoRoot, 'server.js');
+const { slugify } = require('../db/utils/slugify');
+
+test('slugify handles missing VERSION env when .env is excluded in container images', () => {
+  const prevVersion = process.env.VERSION;
+  delete process.env.VERSION;
+  try {
+    assert.equal(slugify(), 'db-240-backup.sqlite');
+  } finally {
+    if (prevVersion !== undefined) {
+      process.env.VERSION = prevVersion;
+    }
+  }
+});
 
 const runServerExpectFailure = (extraEnv) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flame-failclosed-'));

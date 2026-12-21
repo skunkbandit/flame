@@ -4,9 +4,10 @@ client/build
 .git
 .github
 .dev
-.env
-.env.*
-!.env.example
+/.env
+/.env.*
+!/.env.example
+!client/.env
 public
 k8s
 skaffold.yaml

@@ -1,5 +1,5 @@
 const slugify = () => {
-  const version = process.env.VERSION;
+  const version = String(process.env.VERSION || '2.4.0');
   const slug = `db-${version.replace(/\./g, '')}-backup.sqlite`;
   return slug;
 };

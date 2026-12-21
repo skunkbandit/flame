@@ -22,6 +22,7 @@ FROM node:22-alpine
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV VERSION=2.4.0
 
 COPY --from=server-builder /app/node_modules ./node_modules
 COPY package.json server.js api.js Socket.js Sockets.js ./
