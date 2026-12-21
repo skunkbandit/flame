@@ -1,4 +1,11 @@
-import { ChangeEvent, FormEvent, Fragment, useEffect, useState } from 'react';
+import {
+  ChangeEvent,
+  FormEvent,
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 // Redux
 import { useDispatch, useSelector } from 'react-redux';
@@ -29,9 +36,9 @@ export const Themer = (): JSX.Element => {
   } = useSelector((state: State) => state);
 
   const dispatch = useDispatch();
-  const { fetchThemes, updateConfig } = bindActionCreators(
-    actionCreators,
-    dispatch
+  const { fetchThemes, updateConfig } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
   );
 
   // Initial state

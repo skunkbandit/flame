@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { BrowserRouter, Route, Switch } from 'react-router-dom';
 import 'external-svg-loader';
 
@@ -58,8 +58,10 @@ export const App = (): JSX.Element => {
   const { token } = useSelector((state: State) => state.auth);
 
   const dispatch = useDispatch();
-  const { fetchQueries, setTheme, logout, createNotification } =
-    bindActionCreators(actionCreators, dispatch);
+  const { fetchQueries, setTheme, logout, createNotification } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
+  );
 
   // Defer custom search query prefixes off the initial link-render critical path
   useEffect(() => {
@@ -75,7 +77,7 @@ export const App = (): JSX.Element => {
 
     const timerId = window.setTimeout(() => fetchQueries(), 0);
     return () => window.clearTimeout(timerId);
-  }, []);
+  }, [fetchQueries]);
 
   // Schedule a single exact timeout for session expiration instead of a 1Hz polling interval
   useEffect(() => {
@@ -115,14 +117,14 @@ export const App = (): JSX.Element => {
     }, delayMs);
 
     return () => window.clearTimeout(timeoutId);
-  }, [token]);
+  }, [token, createNotification, logout]);
 
   // If there is no user theme, apply the server default theme once config arrives
   useEffect(() => {
     if (!loading && !localStorage.theme) {
       setTheme(parsePABToTheme(config.defaultTheme), false);
     }
-  }, [loading, config.defaultTheme]);
+  }, [loading, config.defaultTheme, setTheme]);
 
   return (
     <>

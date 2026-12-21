@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 // Redux
@@ -30,20 +30,23 @@ interface Props {
 export const Apps = (props: Props): JSX.Element => {
   // Get Redux state
   const {
-    apps: { apps, loading },
+    apps: { apps, loading, bootstrapped },
     auth: { isAuthenticated },
   } = useSelector((state: State) => state);
 
   // Get Redux action creators
   const dispatch = useDispatch();
-  const { getApps, setEditApp } = bindActionCreators(actionCreators, dispatch);
+  const { getApps, setEditApp } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
+  );
 
-  // Load apps if array is empty
+  // Load apps if not bootstrapped yet
   useEffect(() => {
-    if (!apps.length) {
+    if (!bootstrapped) {
       getApps();
     }
-  }, []);
+  }, [bootstrapped, getApps]);
 
   // Form
   const [modalIsOpen, setModalIsOpen] = useState(false);
