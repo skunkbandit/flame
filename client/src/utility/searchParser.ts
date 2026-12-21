@@ -11,6 +11,7 @@ export const searchParser = (searchQuery: string): SearchResult => {
     isURL: false,
     sameTab: false,
     encodedURL: '',
+    localQuery: '',
     primarySearch: {
       name: '',
       prefix: '',
@@ -34,11 +35,10 @@ export const searchParser = (searchQuery: string): SearchResult => {
 
   // Extract prefix
   const prefix = splitQuery ? splitQuery[1] : config.defaultSearchProvider;
+  const effectiveQuery = splitQuery ? splitQuery[2] : searchQuery;
 
   // Encode url
-  const encodedURL = splitQuery
-    ? encodeURIComponent(splitQuery[2])
-    : encodeURIComponent(searchQuery);
+  const encodedURL = encodeURIComponent(effectiveQuery);
 
   // Find primary search engine template
   const findProvider = (prefix: string) => {
@@ -52,6 +52,7 @@ export const searchParser = (searchQuery: string): SearchResult => {
   if (primarySearch) {
     result.primarySearch = primarySearch;
     result.encodedURL = encodedURL;
+    result.localQuery = effectiveQuery;
 
     if (prefix === 'l') {
       result.isLocal = true;

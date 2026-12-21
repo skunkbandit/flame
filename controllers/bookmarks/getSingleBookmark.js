@@ -1,6 +1,7 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const ErrorResponse = require('../../utils/ErrorResponse');
 const Bookmark = require('../../models/Bookmark');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Get single bookmark
 // @route     GET /api/bookmarks/:id
@@ -23,7 +24,7 @@ const getSingleBookmark = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: bookmark,
+    data: attachIconPath(bookmark),
   });
 });
 

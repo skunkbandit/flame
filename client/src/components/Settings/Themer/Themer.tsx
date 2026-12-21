@@ -1,4 +1,11 @@
-import { ChangeEvent, FormEvent, Fragment, useEffect, useState } from 'react';
+import {
+  ChangeEvent,
+  FormEvent,
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 // Redux
 import { useDispatch, useSelector } from 'react-redux';
@@ -29,19 +36,29 @@ export const Themer = (): JSX.Element => {
   } = useSelector((state: State) => state);
 
   const dispatch = useDispatch();
-  const { updateConfig } = bindActionCreators(actionCreators, dispatch);
+  const { fetchThemes, updateConfig } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
+  );
 
   // Initial state
   const [formData, setFormData] = useState<ThemeSettingsForm>(
     themeSettingsTemplate
   );
 
+  // Load themes on demand when opening Settings
+  useEffect(() => {
+    if (!themes.length) {
+      fetchThemes();
+    }
+  }, [themes.length, fetchThemes]);
+
   // Get config
   useEffect(() => {
     setFormData({
       ...config,
     });
-  }, [loading]);
+  }, [loading, config]);
 
   // Form handler
   const formSubmitHandler = async (e: FormEvent) => {

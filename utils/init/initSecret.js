@@ -1,24 +1,28 @@
 const crypto = require('crypto');
 const fs = require('fs');
-const { join } = require('path');
+const { getDataDir, dataPath } = require('../dataDir');
 
 const Logger = require('../Logger');
 const logger = new Logger();
-
-const secretLocation = 'data/.secret';
-const secretFullPath = join(__dirname, '../../', secretLocation);
 
 const initSecret = () => {
   if (process.env.SECRET) {
     return;
   }
 
+  const dataDir = getDataDir();
+  const secretFullPath = dataPath('.secret');
+
   if (fs.existsSync(secretFullPath)) {
     const storedSecret = fs.readFileSync(secretFullPath, 'utf-8').trim();
 
     if (storedSecret) {
+      try {
+        fs.chmodSync(secretFullPath, 0o600);
+      } catch {}
+
       process.env.SECRET = storedSecret;
-      logger.log(`Loaded JWT secret from ${secretLocation}`);
+      logger.log(`Loaded JWT secret from ${secretFullPath}`);
 
       return;
     }
@@ -27,14 +31,12 @@ const initSecret = () => {
   const secret = crypto.randomBytes(32).toString('hex');
   process.env.SECRET = secret;
 
-  const dataDir = join(__dirname, '../../data');
-
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }
 
-  fs.writeFileSync(secretFullPath, secret);
-  logger.log(`Generated new JWT secret and saved to ${secretLocation}`);
+  fs.writeFileSync(secretFullPath, secret, { mode: 0o600 });
+  logger.log(`Generated new JWT secret and saved to ${secretFullPath}`);
 };
 
 module.exports = initSecret;

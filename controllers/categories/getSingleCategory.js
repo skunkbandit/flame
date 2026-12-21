@@ -4,6 +4,7 @@ const Category = require('../../models/Category');
 const Bookmark = require('../../models/Bookmark');
 const { Sequelize } = require('sequelize');
 const loadConfig = require('../../utils/loadConfig');
+const { attachCategoryIconPaths } = require('../../utils/resolveMdiPath');
 
 // @desc      Get single category
 // @route     GET /api/categories/:id
@@ -41,7 +42,7 @@ const getSingleCategory = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: category,
+    data: attachCategoryIconPaths(category),
   });
 });
 

@@ -1,5 +1,7 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
+const ErrorResponse = require('../../utils/ErrorResponse');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Update app
 // @route     PUT /api/apps/:id
@@ -24,6 +26,10 @@ const updateApp = asyncWrapper(async (req, res, next) => {
     body.icon = body.icon.trim();
   }
 
+  if (typeof body.aliases === 'string') {
+    body.aliases = body.aliases.trim();
+  }
+
   if (req.file) {
     body.icon = req.file.filename;
   }
@@ -32,7 +38,7 @@ const updateApp = asyncWrapper(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: app,
+    data: attachIconPath(app),
   });
 });
 

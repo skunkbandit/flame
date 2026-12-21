@@ -1,5 +1,6 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const Bookmark = require('../../models/Bookmark');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Create new bookmark
 // @route     POST /api/bookmarks
@@ -16,6 +17,10 @@ const createBookmark = asyncWrapper(async (req, res, next) => {
     body.icon = body.icon.trim();
   }
 
+  if (typeof body.aliases === 'string') {
+    body.aliases = body.aliases.trim();
+  }
+
   if (req.file) {
     body.icon = req.file.filename;
   }
@@ -24,7 +29,7 @@ const createBookmark = asyncWrapper(async (req, res, next) => {
 
   res.status(201).json({
     success: true,
-    data: bookmark,
+    data: attachIconPath(bookmark),
   });
 });
 

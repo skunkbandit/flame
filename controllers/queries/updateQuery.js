@@ -1,11 +1,12 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const File = require('../../utils/File');
+const { dataPath } = require('../../utils/dataDir');
 
 // @desc      Update query
 // @route     PUT /api/queries/:prefix
-// @access    Public
+// @access    Private
 const updateQuery = asyncWrapper(async (req, res, next) => {
-  const file = new File('data/customQueries.json');
+  const file = new File(dataPath('customQueries.json'));
   let content = JSON.parse(file.read());
 
   let queryIdx = content.queries.findIndex(

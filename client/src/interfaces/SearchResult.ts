@@ -5,6 +5,7 @@ export interface SearchResult {
   isURL: boolean;
   sameTab: boolean;
   encodedURL: string;
+  localQuery?: string;
   primarySearch: Query;
   secondarySearch: Query;
   rawQuery: string;

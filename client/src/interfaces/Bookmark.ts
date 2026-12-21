@@ -6,8 +6,10 @@ export interface NewBookmark {
   categoryId: number;
   icon: string;
   isPublic: boolean;
+  aliases?: string;
 }
 
 export interface Bookmark extends Model, NewBookmark {
   orderId: number;
+  iconPath?: string | null;
 }

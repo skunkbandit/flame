@@ -5,6 +5,7 @@ import { Action } from '../actions';
 
 interface BookmarksState {
   loading: boolean;
+  bootstrapped: boolean;
   errors: string | undefined;
   categories: Category[];
   categoryInEdit: Category | null;
@@ -13,6 +14,7 @@ interface BookmarksState {
 
 const initialState: BookmarksState = {
   loading: true,
+  bootstrapped: false,
   errors: undefined,
   categories: [],
   categoryInEdit: null,
@@ -28,6 +30,7 @@ export const bookmarksReducer = (
       return {
         ...state,
         loading: true,
+        bootstrapped: true,
         errors: undefined,
       };
     }
@@ -36,6 +39,7 @@ export const bookmarksReducer = (
       return {
         ...state,
         loading: false,
+        bootstrapped: true,
         categories: action.payload,
       };
     }

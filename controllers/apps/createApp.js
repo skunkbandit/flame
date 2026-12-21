@@ -1,10 +1,12 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
 const loadConfig = require('../../utils/loadConfig');
+const { resolveBoolean } = require('../../utils/authConfig');
+const { attachIconPath } = require('../../utils/resolveMdiPath');
 
 // @desc      Create new app
 // @route     POST /api/apps
-// @access    Public
+// @access    Private
 const createApp = asyncWrapper(async (req, res, next) => {
   const { pinAppsByDefault } = await loadConfig();
 
@@ -14,18 +16,22 @@ const createApp = asyncWrapper(async (req, res, next) => {
     body.icon = body.icon.trim();
   }
 
+  if (typeof body.aliases === 'string') {
+    body.aliases = body.aliases.trim();
+  }
+
   if (req.file) {
     body.icon = req.file.filename;
   }
 
   const app = await App.create({
     ...body,
-    isPinned: pinAppsByDefault,
+    isPinned: resolveBoolean(body.isPinned, pinAppsByDefault),
   });
 
   res.status(201).json({
     success: true,
-    data: app,
+    data: attachIconPath(app),
   });
 });
 

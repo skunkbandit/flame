@@ -90,7 +90,6 @@ export const AuthForm = (): JSX.Element => {
               <option value="1d">1 day</option>
               <option value="14d">2 weeks</option>
               <option value="30d">1 month</option>
-              <option value="1y">1 year</option>
             </select>
           </InputGroup>
 

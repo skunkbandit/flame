@@ -1,0 +1,224 @@
+name: CI and GHCR Container Build
+
+"on":
+  pull_request: {}
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test-and-build:
+    name: Node 22 tests & client build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          clean: true
+          fetch-depth: 1
+
+      - name: Select Node 22 LTS
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          architecture: x64
+          check-latest: false
+          package-manager-cache: false
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: Install client dependencies
+        run: npm --prefix client ci
+
+      - name: Run server smoke, security, and SQLite migration tests
+        run: npm test
+        env:
+          TZ: UTC
+
+      - name: Build production client bundle
+        run: npm --prefix client run build
+
+  docker-smoke:
+    name: Non-root read-only container smoke test
+    runs-on: ubuntu-24.04
+    needs:
+      - test-and-build
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          clean: true
+          fetch-depth: 1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build local Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: .docker/Dockerfile
+          load: true
+          tags: flame:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify fail-closed startup and hardened non-root runtime
+        run: |
+          set -euo pipefail
+
+          # 1. Must refuse to boot without PASSWORD
+          if docker run --rm flame:smoke >/tmp/no-pass.log 2>&1; then
+            echo "ERROR: Container booted without PASSWORD"
+            cat /tmp/no-pass.log
+            exit 1
+          fi
+          grep -qi "PASSWORD" /tmp/no-pass.log
+
+          # 2. Must refuse stock default PASSWORD
+          if docker run --rm -e PASSWORD=flame_password flame:smoke >/tmp/default-pass.log 2>&1; then
+            echo "ERROR: Container booted with stock flame_password"
+            cat /tmp/default-pass.log
+            exit 1
+          fi
+          grep -qi "insecure stock default" /tmp/default-pass.log
+
+          # 3. Must boot cleanly as non-root UID 1000 under read-only rootfs + cap_drop=ALL + no-new-privileges
+          CONTAINER="flame-ci-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          STATE_DIR="$(mktemp -d -t flame-smoke-data-XXXXXX)"
+          sudo chown -R 1000:1000 "$STATE_DIR"
+
+          cleanup() {
+            local rc=$?
+            docker logs "$CONTAINER" 2>&1 | tail -100 || true
+            docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+            sudo rm -rf "$STATE_DIR" || true
+            return $rc
+          }
+          trap cleanup EXIT
+
+          docker run -d --name "$CONTAINER" \
+            --read-only \
+            --tmpfs /tmp \
+            --cap-drop=ALL \
+            --security-opt no-new-privileges:true \
+            -p 127.0.0.1:5005:5005 \
+            -e PASSWORD=ci-smoke-strong-secret-2026 \
+            -v "$STATE_DIR":/app/data \
+            flame:smoke
+
+          # Wait for native Docker HEALTHCHECK to reach healthy
+          attempts=0
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$CONTAINER")" = "healthy" ]; do
+            attempts=$((attempts + 1))
+            if [ "$attempts" -ge 30 ]; then
+              echo "ERROR: Container did not become healthy in time"
+              exit 1
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER")" != "true" ]; then
+              echo "ERROR: Container exited unexpectedly"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          ACTUAL_UID="$(docker exec "$CONTAINER" id -u)"
+          if [ "$ACTUAL_UID" != "1000" ]; then
+            echo "ERROR: Expected container UID 1000, got $ACTUAL_UID"
+            exit 1
+          fi
+
+          curl --fail --silent --max-time 5 http://127.0.0.1:5005/ >/dev/null
+          curl --fail --silent --max-time 5 http://127.0.0.1:5005/flame.css >/dev/null
+          curl --fail --silent --max-time 5 http://127.0.0.1:5005/api/config | grep -q '"success":true'
+
+          TOKEN="$(curl --fail --silent --max-time 5 \
+            -X POST http://127.0.0.1:5005/api/auth \
+            -H 'Content-Type: application/json' \
+            -d '{"password":"ci-smoke-strong-secret-2026","duration":"1h"}' \
+            | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(d.data.token);')"
+
+          APP_JSON="$(curl --fail --silent --max-time 5 \
+            -X POST http://127.0.0.1:5005/api/apps \
+            -H 'Content-Type: application/json' \
+            -H "Authorization-Flame: Bearer $TOKEN" \
+            -d '{"name":"ExampleApp","url":"https://app.example.test","icon":"docker","isPinned":false,"isPublic":1}')"
+
+          echo "$APP_JSON" | grep -q '"isPinned":false'
+
+  publish-ghcr:
+    name: Publish multi-arch image to GHCR
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    needs:
+      - test-and-build
+      - docker-smoke
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          clean: true
+          fetch-depth: 1
+
+      - name: Derive GHCR image tags
+        id: meta
+        run: |
+          set -euo pipefail
+          REPO_LOWER="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          IMAGE="ghcr.io/${REPO_LOWER}"
+          SHORT_SHA="${GITHUB_SHA::12}"
+          TAGS="${IMAGE}:sha-${SHORT_SHA}"
+
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            REF_TAG="${GITHUB_REF#refs/tags/}"
+            TAGS="${TAGS},${IMAGE}:${REF_TAG},${IMAGE}:latest"
+          elif [[ "${GITHUB_REF_NAME}" == "master" || "${GITHUB_REF_NAME}" == "main" ]]; then
+            TAGS="${TAGS},${IMAGE}:latest"
+          fi
+
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: .docker/Dockerfile.multiarch
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

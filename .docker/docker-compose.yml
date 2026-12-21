@@ -1,22 +1,21 @@
-version: '3.6'
-
 services:
   flame:
-    image: pawelmalak/flame
+    image: ghcr.io/skunkbandit/flame:latest
     container_name: flame
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - /path/to/host/data:/app/data
-      # - /var/run/docker.sock:/var/run/docker.sock # optional but required for Docker integration
     ports:
-      - 5005:5005
-    # secrets:
-    #   - password # optional but required for (1)
+      - 127.0.0.1:5005:5005
     environment:
-      - PASSWORD=flame_password
-      # - PASSWORD_FILE=/run/secrets/password # optional but required for (1)
+      - PASSWORD=${FLAME_PASSWORD:?Set FLAME_PASSWORD to a strong secret}
+      # Or supply via file mount without putting plaintext in compose env:
+      # - PASSWORD_FILE=/run/secrets/password
     restart: unless-stopped
-    
-# optional but required for Docker secrets (1)
-# secrets:
-#   password:
-#     file: /path/to/secrets/password

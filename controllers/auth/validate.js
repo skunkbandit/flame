@@ -1,13 +1,14 @@
 const asyncWrapper = require('../../middleware/asyncWrapper');
 const ErrorResponse = require('../../utils/ErrorResponse');
 const jwt = require('jsonwebtoken');
+const { getJwtSigningKey } = require('../../utils/authConfig');
 
 // @desc      Verify token
-// @route     POST /api/auth/verify
+// @route     POST /api/auth/validate
 // @access    Public
 const validate = asyncWrapper(async (req, res, next) => {
   try {
-    jwt.verify(req.body.token, process.env.SECRET);
+    jwt.verify(req.body.token, getJwtSigningKey(), { algorithms: ['HS256'] });
 
     res.status(200).json({
       success: true,

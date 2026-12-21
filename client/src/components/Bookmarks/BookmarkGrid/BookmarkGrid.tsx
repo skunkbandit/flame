@@ -12,6 +12,7 @@ interface Props {
   totalCategories?: number;
   searching: boolean;
   fromHomepage?: boolean;
+  selectedBookmarkId?: number | null;
 }
 
 export const BookmarkGrid = (props: Props): JSX.Element => {
@@ -20,6 +21,7 @@ export const BookmarkGrid = (props: Props): JSX.Element => {
     totalCategories,
     searching,
     fromHomepage = false,
+    selectedBookmarkId = null,
   } = props;
 
   let bookmarks: JSX.Element;
@@ -35,6 +37,7 @@ export const BookmarkGrid = (props: Props): JSX.Element => {
               <BookmarkCard
                 category={category}
                 fromHomepage={fromHomepage}
+                selectedBookmarkId={selectedBookmarkId}
                 key={category.id}
               />
             )

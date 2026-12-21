@@ -1,15 +1,19 @@
-const { copyFile, readFile, writeFile } = require('fs/promises');
+const { copyFile, mkdir, readFile, writeFile } = require('fs/promises');
+const { join } = require('path');
 const checkFileExists = require('../checkFileExists');
 const initialConfig = require('./initialConfig.json');
+const { getDataDir, dataPath } = require('../dataDir');
 
 const initConfig = async () => {
-  const configExists = await checkFileExists('data/config.json');
+  await mkdir(getDataDir(), { recursive: true });
+  const configPath = dataPath('config.json');
+  const configExists = await checkFileExists(configPath);
 
   if (!configExists) {
-    await copyFile('utils/init/initialConfig.json', 'data/config.json');
+    await copyFile(join(__dirname, 'initialConfig.json'), configPath);
   }
 
-  const existingConfig = await readFile('data/config.json', 'utf-8');
+  const existingConfig = await readFile(configPath, 'utf-8');
   const parsedConfig = JSON.parse(existingConfig);
 
   // Add new config pairs if necessary
@@ -19,7 +23,7 @@ const initConfig = async () => {
     }
   }
 
-  await writeFile('data/config.json', JSON.stringify(parsedConfig));
+  await writeFile(configPath, JSON.stringify(parsedConfig));
 };
 
 module.exports = initConfig;

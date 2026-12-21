@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 // Redux
@@ -40,21 +40,23 @@ export enum ContentType {
 export const Bookmarks = (props: Props): JSX.Element => {
   // Get Redux state
   const {
-    bookmarks: { loading, categories, categoryInEdit },
+    bookmarks: { loading, bootstrapped, categories, categoryInEdit },
     auth: { isAuthenticated },
   } = useSelector((state: State) => state);
 
   // Get Redux action creators
   const dispatch = useDispatch();
-  const { getCategories, setEditCategory, setEditBookmark } =
-    bindActionCreators(actionCreators, dispatch);
+  const { getCategories, setEditCategory, setEditBookmark } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
+  );
 
-  // Load categories if array is empty
+  // Load categories if not bootstrapped yet
   useEffect(() => {
-    if (!categories.length) {
+    if (!bootstrapped) {
       getCategories();
     }
-  }, []);
+  }, [bootstrapped, getCategories]);
 
   // Form
   const [modalIsOpen, setModalIsOpen] = useState(false);
@@ -80,12 +82,12 @@ export const Bookmarks = (props: Props): JSX.Element => {
       setTableContentType(ContentType.bookmark);
       setShowTable(true);
     }
-  }, [categoryInEdit]);
+  }, [categoryInEdit, modalIsOpen]);
 
   useEffect(() => {
     setShowTable(false);
     setEditCategory(null);
-  }, []);
+  }, [setEditCategory]);
 
   // Form actions
   const toggleModal = (): void => {

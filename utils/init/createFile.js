@@ -1,19 +1,20 @@
 const fs = require('fs');
-const { join } = require('path');
+const { getDataDir, dataPath } = require('../dataDir');
 
 const Logger = require('../Logger');
 const logger = new Logger();
 
 const createFile = async (file) => {
-  const { name, msg, template, isJSON, paths } = file;
+  const { name, msg, template, isJSON } = file;
 
-  const srcPath = join(__dirname, paths.src, name);
-  const destPath = join(__dirname, paths.dest, name);
+  const dataDir = getDataDir();
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
 
-  // Check if file exists
-  if (fs.existsSync(srcPath)) {
-    fs.copyFileSync(srcPath, destPath);
+  const destPath = dataPath(name);
 
+  if (fs.existsSync(destPath)) {
     if (process.env.NODE_ENV == 'development') {
       logger.log(msg.found);
     }
@@ -21,7 +22,6 @@ const createFile = async (file) => {
     return;
   }
 
-  // Create file if not
   fs.writeFileSync(destPath, isJSON ? JSON.stringify(template) : template);
 
   if (process.env.NODE_ENV == 'development') {

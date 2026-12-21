@@ -41,7 +41,7 @@ export const BookmarksForm = ({
   // Load bookmark data if provided for editing
   useEffect(() => {
     if (bookmark) {
-      setFormData({ ...bookmark });
+      setFormData({ ...bookmark, aliases: bookmark.aliases || '' });
     } else {
       setFormData(newBookmarkTemplate);
     }
@@ -87,6 +87,7 @@ export const BookmarksForm = ({
       }
       data.append('name', formData.name);
       data.append('url', formData.url);
+      data.append('aliases', formData.aliases || '');
       data.append('categoryId', `${formData.categoryId}`);
       data.append('isPublic', `${formData.isPublic ? 1 : 0}`);
 
@@ -182,6 +183,20 @@ export const BookmarksForm = ({
           value={formData.url}
           onChange={(e) => inputChangeHandler(e)}
         />
+      </InputGroup>
+
+      {/* ALIASES */}
+      <InputGroup>
+        <label htmlFor="aliases">Search aliases (optional)</label>
+        <input
+          type="text"
+          name="aliases"
+          id="aliases"
+          placeholder="rd, news"
+          value={formData.aliases || ''}
+          onChange={(e) => inputChangeHandler(e)}
+        />
+        <span>Comma or space-separated shortcuts for quick search</span>
       </InputGroup>
 
       {/* CATEGORY */}

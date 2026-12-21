@@ -14,7 +14,11 @@ import { ApiResponse, Weather, WeatherForm } from '../../../interfaces';
 import { InputGroup, Button, SettingsHeadline } from '../../UI';
 
 // Utils
-import { inputHandler, weatherSettingsTemplate } from '../../../utility';
+import {
+  applyAuth,
+  inputHandler,
+  weatherSettingsTemplate,
+} from '../../../utility';
 
 export const WeatherSettings = (): JSX.Element => {
   const { loading, config } = useSelector((state: State) => state.config);
@@ -35,7 +39,7 @@ export const WeatherSettings = (): JSX.Element => {
     setFormData({
       ...config,
     });
-  }, [loading]);
+  }, [loading, config]);
 
   // Form handler
   const formSubmitHandler = async (e: FormEvent) => {
@@ -54,7 +58,9 @@ export const WeatherSettings = (): JSX.Element => {
 
     // Update weather
     axios
-      .get<ApiResponse<Weather>>('/api/weather/update')
+      .get<ApiResponse<Weather>>('/api/weather/update', {
+        headers: applyAuth(),
+      })
       .then(() => {
         createNotification({
           title: 'Success',
@@ -133,8 +139,11 @@ export const WeatherSettings = (): JSX.Element => {
           step="any"
           lang="en-150"
         />
-        <span onClick={getLocation}>
-          <a href="#">Click to get current location</a>
+        <span
+          onClick={getLocation}
+          style={{ cursor: 'pointer', textDecoration: 'underline' }}
+        >
+          Click to get current location
         </span>
       </InputGroup>
 

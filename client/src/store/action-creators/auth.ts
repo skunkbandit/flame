@@ -8,7 +8,7 @@ import {
   LogoutAction,
 } from '../actions/auth';
 import axios, { AxiosError } from 'axios';
-import { getApps, getCategories } from '.';
+import { getApps, getCategories, getConfig } from '.';
 
 export const login =
   (formData: { password: string; duration: string }) =>
@@ -26,6 +26,7 @@ export const login =
         payload: res.data.data.token,
       });
 
+      dispatch<any>(getConfig());
       dispatch<any>(getApps());
       dispatch<any>(getCategories());
     } catch (err) {
@@ -40,6 +41,7 @@ export const logout = () => (dispatch: Dispatch<LogoutAction>) => {
     type: ActionType.logout,
   });
 
+  dispatch<any>(getConfig());
   dispatch<any>(getApps());
   dispatch<any>(getCategories());
 };
@@ -58,9 +60,11 @@ export const autoLogin = () => async (dispatch: Dispatch<AutoLoginAction>) => {
       payload: token,
     });
 
+    dispatch<any>(getConfig());
     dispatch<any>(getApps());
     dispatch<any>(getCategories());
   } catch (err) {
+    localStorage.removeItem('token');
     dispatch<any>(authError(err, false));
   }
 };

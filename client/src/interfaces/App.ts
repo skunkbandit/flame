@@ -6,9 +6,11 @@ export interface NewApp {
   icon: string;
   isPublic: boolean;
   description: string;
+  aliases?: string;
 }
 
 export interface App extends Model, NewApp {
   orderId: number;
   isPinned: boolean;
+  iconPath?: string | null;
 }

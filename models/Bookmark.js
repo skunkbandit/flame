@@ -30,6 +30,11 @@ const Bookmark = sequelize.define(
       allowNull: true,
       defaultValue: null,
     },
+    aliases: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      defaultValue: '',
+    },
   },
   {
     tableName: 'bookmarks',

@@ -5,6 +5,7 @@ import { sortData } from '../../utility';
 
 interface AppsState {
   loading: boolean;
+  bootstrapped: boolean;
   apps: App[];
   errors: string | undefined;
   appInUpdate: App | null;
@@ -12,6 +13,7 @@ interface AppsState {
 
 const initialState: AppsState = {
   loading: true,
+  bootstrapped: false,
   apps: [],
   errors: undefined,
   appInUpdate: null,
@@ -26,6 +28,7 @@ export const appsReducer = (
       return {
         ...state,
         loading: true,
+        bootstrapped: true,
         errors: undefined,
       };
     }
@@ -34,6 +37,7 @@ export const appsReducer = (
       return {
         ...state,
         loading: false,
+        bootstrapped: true,
         apps: action.payload || [],
       };
     }
