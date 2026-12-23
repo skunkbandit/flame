@@ -103,7 +103,14 @@ export const AppTable = (props: Props): JSX.Element => {
         <Droppable droppableId="apps">
           {(provided) => (
             <Table
-              headers={['Name', 'URL', 'Icon', 'Visibility', 'Actions']}
+              headers={[
+                'Name',
+                'URL',
+                'Group',
+                'Icon',
+                'Visibility',
+                'Actions',
+              ]}
               innerRef={provided.innerRef}
             >
               {localApps.map((app: App, index): JSX.Element => {
@@ -131,7 +138,10 @@ export const AppTable = (props: Props): JSX.Element => {
                         >
                           <td style={{ width: '200px' }}>{app.name}</td>
                           <td style={{ width: '200px' }}>{app.url}</td>
-                          <td style={{ width: '200px' }}>{app.icon}</td>
+                          <td style={{ width: '160px' }}>
+                            {app.group && app.group.trim() ? app.group : '-'}
+                          </td>
+                          <td style={{ width: '160px' }}>{app.icon}</td>
                           <td style={{ width: '200px' }}>
                             {app.isPublic ? 'Visible' : 'Hidden'}
                           </td>

@@ -17,7 +17,7 @@ const { createTestClient } = require('./helpers/httpClient');
 
 let client;
 
-const loadLocalSearchTs = () => {
+const loadClientUtilityTs = (fileName) => {
   const ts = require('../client/node_modules/typescript');
   const sourcePath = path.join(
     __dirname,
@@ -25,7 +25,7 @@ const loadLocalSearchTs = () => {
     'client',
     'src',
     'utility',
-    'localSearch.ts'
+    fileName
   );
   const tsSource = fs.readFileSync(sourcePath, 'utf-8');
   const { outputText } = ts.transpileModule(tsSource, {
@@ -42,6 +42,9 @@ const loadLocalSearchTs = () => {
   fn(mod.exports, require, mod);
   return mod.exports;
 };
+
+const loadLocalSearchTs = () => loadClientUtilityTs('localSearch.ts');
+const loadAppGroupsTs = () => loadClientUtilityTs('appGroups.ts');
 
 test.before(async () => {
   client = await createTestClient(startServer, stopServer);
@@ -133,6 +136,102 @@ test('localSearch ranks exact aliases above name substrings and handles multi-wo
   assert.equal(bmRanked[0].id, 101);
 });
 
+test('appGroups partitions grouped apps cleanly, preserves flat layout when ungrouped, and integrates with search', () => {
+  const { rankApps } = loadLocalSearchTs();
+  const {
+    groupAppsForDisplay,
+    extractDistinctGroupNames,
+    UNGROUPED_SECTION_KEY,
+  } = loadAppGroupsTs();
+
+  // Flat fallback when no apps define a group
+  assert.equal(
+    groupAppsForDisplay([
+      { id: 1, name: 'Alpha', url: 'https://a.example.test', group: '' },
+      { id: 2, name: 'Beta', url: 'https://b.example.test', group: '   ' },
+    ]),
+    null
+  );
+
+  const mixedApps = [
+    {
+      id: 1,
+      name: 'Container Manager',
+      url: 'https://containers.example.test',
+      description: 'Cluster UI',
+      group: 'Infrastructure',
+      isPinned: true,
+    },
+    {
+      id: 2,
+      name: 'Scratchpad',
+      url: 'https://notes.example.test',
+      description: 'Quick notes',
+      group: '',
+      isPinned: true,
+    },
+    {
+      id: 3,
+      name: 'DNS Resolver',
+      url: 'https://dns.example.test',
+      description: 'Authoritative DNS',
+      group: '  infrastructure ',
+      isPinned: true,
+    },
+    {
+      id: 4,
+      name: 'Misc Tool',
+      url: 'https://misc.example.test',
+      description: 'Explicit Other group',
+      group: 'Other',
+      isPinned: true,
+    },
+  ];
+
+  const sections = groupAppsForDisplay(mixedApps);
+  assert.ok(Array.isArray(sections));
+  assert.equal(sections.length, 3);
+  assert.equal(sections[0].key, 'infrastructure');
+  assert.equal(sections[0].label, 'Infrastructure');
+  assert.deepEqual(
+    sections[0].apps.map((a) => a.id),
+    [1, 3]
+  );
+  // Explicit "Other" group must not collide with trailing ungrouped bucket
+  assert.equal(sections[1].key, 'other');
+  assert.equal(sections[1].isUngrouped, false);
+  assert.deepEqual(
+    sections[1].apps.map((a) => a.id),
+    [4]
+  );
+  assert.equal(sections[2].key, UNGROUPED_SECTION_KEY);
+  assert.equal(sections[2].label, 'Other');
+  assert.equal(sections[2].isUngrouped, true);
+  assert.deepEqual(
+    sections[2].apps.map((a) => a.id),
+    [2]
+  );
+
+  assert.deepEqual(extractDistinctGroupNames(mixedApps), [
+    'Infrastructure',
+    'Other',
+  ]);
+
+  // Group prefix query returns all apps in that group
+  const infraMatches = rankApps(mixedApps, 'infra');
+  assert.deepEqual(
+    infraMatches.map((a) => a.id),
+    [1, 3]
+  );
+
+  // Multi-word group + name token query narrows to matching app inside group
+  const infraDns = rankApps(mixedApps, 'infra dns');
+  assert.deepEqual(
+    infraDns.map((a) => a.id),
+    [3]
+  );
+});
+
 test('persists aliases and performs secret-free export + dry-run preview + transactional import', async () => {
   // Unauthenticated export/import must return 401
   assert.equal((await request('/api/backup/export')).status, 401);
@@ -207,12 +306,15 @@ test('persists aliases and performs secret-free export + dry-run preview + trans
       icon: 'home-automation',
       description: 'Automation server',
       aliases: 'ha, smart',
+      group: '  Home & IoT  ',
       isPinned: true,
       isPublic: 1,
     }),
   });
   assert.equal(appRes.status, 201);
-  assert.equal((await appRes.json()).data.aliases, 'ha, smart');
+  const createdAppBody = (await appRes.json()).data;
+  assert.equal(createdAppBody.aliases, 'ha, smart');
+  assert.equal(createdAppBody.group, 'Home & IoT');
 
   const catRes = await request('/api/categories', {
     method: 'POST',
@@ -250,6 +352,7 @@ test('persists aliases and performs secret-free export + dry-run preview + trans
   assert.equal(exported.schemaVersion, 1);
   assert.equal(exported.apps.length, 1);
   assert.equal(exported.apps[0].aliases, 'ha, smart');
+  assert.equal(exported.apps[0].group, 'Home & IoT');
   assert.equal(exported.categories.length, 1);
   assert.equal(exported.categories[0].bookmarks[0].aliases, 'nas, files');
   assert.equal(exported.customThemes.length, 1);
@@ -278,6 +381,7 @@ test('persists aliases and performs secret-free export + dry-run preview + trans
         icon: 'television',
         description: 'Streaming',
         aliases: 'tv, movies',
+        group: '  Media  ',
         isPinned: false,
         isPublic: 1,
       },
@@ -332,7 +436,9 @@ test('persists aliases and performs secret-free export + dry-run preview + trans
   const updatedHa = appsAfterImport.find((a) => a.name === 'Home Automation');
   const addedMedia = appsAfterImport.find((a) => a.name === 'Media Server');
   assert.equal(updatedHa.aliases, 'ha, smart, hub');
+  assert.equal(updatedHa.group, 'Home & IoT');
   assert.equal(addedMedia.aliases, 'tv, movies');
+  assert.equal(addedMedia.group, 'Media');
   assert.equal(addedMedia.isPinned, false);
 
   const cfgAfterImport = (

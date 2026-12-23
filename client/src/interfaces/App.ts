@@ -7,6 +7,7 @@ export interface NewApp {
   isPublic: boolean;
   description: string;
   aliases?: string;
+  group?: string;
 }
 
 export interface App extends Model, NewApp {

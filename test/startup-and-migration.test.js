@@ -176,6 +176,7 @@ test('migrates a pre-v2.4 SQLite data volume cleanly, backs up db.sqlite, and su
           assert.equal(apps.length, 1);
           assert.equal(apps[0].name, 'Budget Tracker');
           assert.equal(apps[0].description, '');
+          assert.equal(apps[0].group, '');
 
           const cats = (await (await client.request('/api/categories')).json()).data;
           assert.equal(cats.length, 1);

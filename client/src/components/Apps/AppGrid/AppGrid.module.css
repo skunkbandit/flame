@@ -1,3 +1,74 @@
+.GroupedAppSections {
+  display: flex;
+  flex-direction: column;
+}
+
+.AppGroupSection {
+  margin-bottom: 22px;
+}
+
+.AppGroupSection:last-child {
+  margin-bottom: 0;
+}
+
+.AppGroupSectionCollapsed {
+  margin-bottom: 10px;
+}
+
+.GroupHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  margin-bottom: 8px;
+  color: var(--color-accent);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  text-align: left;
+}
+
+.AppGroupSectionCollapsed .GroupHeader {
+  margin-bottom: 0;
+}
+
+.GroupHeader:hover .GroupTitle {
+  text-decoration: underline;
+}
+
+.GroupHeader:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.GroupChevron {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+
+.GroupChevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+.GroupTitle {
+  line-height: 1.3;
+}
+
+.GroupCount {
+  color: var(--color-primary);
+  opacity: 0.65;
+  font-size: 13px;
+}
+
 .AppGrid {
   display: grid;
   grid-template-columns: repeat(1, 1fr);

@@ -94,15 +94,25 @@ const useDocker = async (apps) => {
           const names = labels['flame.name'].split(';');
           const urls = labels['flame.url'].split(';');
           let icons = '';
+          let groups = '';
 
           if ('flame.icon' in labels) {
             icons = labels['flame.icon'].split(';');
           }
 
+          if ('flame.group' in labels) {
+            groups = labels['flame.group'].split(';');
+          }
+
+          const resolvedGroup = groups
+            ? (groups[i] || groups[0] || '').trim()
+            : null;
+
           dockerApps.push({
             name: names[i] || names[0],
             url: urls[i] || urls[0],
             icon: icons[i] || 'docker',
+            ...(resolvedGroup !== null ? { group: resolvedGroup } : {}),
           });
         }
       }
@@ -127,6 +137,7 @@ const useDocker = async (apps) => {
           await app.update({
             name: item.name,
             url: item.url,
+            ...(item.group !== undefined ? { group: item.group } : {}),
             isPinned: true,
           });
         } else {

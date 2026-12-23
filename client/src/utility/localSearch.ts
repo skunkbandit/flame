@@ -22,6 +22,7 @@ export const scoreSearchMatch = (
   fields: {
     name: string;
     aliases?: string;
+    group?: string;
     description?: string;
     url?: string;
     extra?: string;
@@ -33,8 +34,10 @@ export const scoreSearchMatch = (
   }
 
   const nameLower = (fields.name || '').toLowerCase();
+  const groupLower = (fields.group || '').trim().toLowerCase();
   const aliasList = parseAliases(fields.aliases);
   const nameWords = nameLower.split(/[\s\-_/]+/).filter(Boolean);
+  const groupWords = groupLower.split(/[\s\-_/&]+/).filter(Boolean);
 
   if (aliasList.includes(q)) {
     return 0;
@@ -56,17 +59,29 @@ export const scoreSearchMatch = (
     return 4;
   }
 
-  if (aliasList.some((alias) => alias.includes(q))) {
+  if (groupLower && groupLower === q) {
     return 5;
   }
 
-  if (nameLower.includes(q)) {
+  if (
+    groupLower &&
+    (groupLower.startsWith(q) || groupWords.some((word) => word.startsWith(q)))
+  ) {
     return 6;
+  }
+
+  if (aliasList.some((alias) => alias.includes(q))) {
+    return 7;
+  }
+
+  if (nameLower.includes(q)) {
+    return 8;
   }
 
   const haystack = [
     nameLower,
     aliasList.join(' '),
+    groupLower,
     (fields.description || '').toLowerCase(),
     (fields.url || '').toLowerCase(),
     (fields.extra || '').toLowerCase(),
@@ -74,7 +89,7 @@ export const scoreSearchMatch = (
 
   const tokens = q.split(/\s+/).filter(Boolean);
   if (tokens.length > 0 && tokens.every((token) => haystack.includes(token))) {
-    return 7;
+    return 9;
   }
 
   return null;
@@ -88,6 +103,7 @@ export const rankApps = (apps: App[], query: string): App[] => {
       score: scoreSearchMatch(query, {
         name: app.name,
         aliases: app.aliases,
+        group: app.group,
         description: app.description,
         url: app.url,
       }),

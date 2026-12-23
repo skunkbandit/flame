@@ -7,6 +7,7 @@ export const newAppTemplate: NewApp = {
   isPublic: true,
   description: '',
   aliases: '',
+  group: '',
 };
 
 export const appTemplate: App = {
