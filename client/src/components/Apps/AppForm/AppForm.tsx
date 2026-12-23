@@ -1,11 +1,15 @@
-import { useState, useEffect, ChangeEvent, SyntheticEvent } from 'react';
+import { useState, useEffect, useMemo, ChangeEvent, SyntheticEvent } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { NewApp } from '../../../interfaces';
 
 import classes from './AppForm.module.css';
 
 import { ModalForm, InputGroup, Button } from '../../UI';
-import { inputHandler, newAppTemplate } from '../../../utility';
+import {
+  extractDistinctGroupNames,
+  inputHandler,
+  newAppTemplate,
+} from '../../../utility';
 import { bindActionCreators } from 'redux';
 import { actionCreators } from '../../../store';
 import { State } from '../../../store/reducers';
@@ -15,11 +19,18 @@ interface Props {
 }
 
 export const AppForm = ({ modalHandler }: Props): JSX.Element => {
-  const { appInUpdate } = useSelector((state: State) => state.apps);
+  const { apps, appInUpdate } = useSelector((state: State) => state.apps);
 
   const dispatch = useDispatch();
-  const { addApp, updateApp, setEditApp, createNotification } =
-    bindActionCreators(actionCreators, dispatch);
+  const { addApp, updateApp, setEditApp, createNotification } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
+  );
+
+  const existingGroups = useMemo(
+    () => extractDistinctGroupNames(apps),
+    [apps]
+  );
 
   const [useCustomIcon, toggleUseCustomIcon] = useState<boolean>(false);
   const [customIcon, setCustomIcon] = useState<File | null>(null);
@@ -30,6 +41,7 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
       setFormData({
         ...appInUpdate,
         aliases: appInUpdate.aliases || '',
+        group: appInUpdate.group || '',
       });
     } else {
       setFormData(newAppTemplate);
@@ -78,6 +90,7 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
       data.append('name', formData.name);
       data.append('description', formData.description);
       data.append('aliases', formData.aliases || '');
+      data.append('group', formData.group || '');
       data.append('url', formData.url);
       data.append('isPublic', `${formData.isPublic ? 1 : 0}`);
 
@@ -148,6 +161,28 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
         />
         <span>
           Optional - If description is not set, app URL will be displayed
+        </span>
+      </InputGroup>
+
+      {/* GROUP */}
+      <InputGroup>
+        <label htmlFor="group">App group</label>
+        <input
+          type="text"
+          name="group"
+          id="group"
+          list="flame-app-groups"
+          placeholder="Infrastructure"
+          value={formData.group || ''}
+          onChange={(e) => inputChangeHandler(e)}
+        />
+        <datalist id="flame-app-groups">
+          {existingGroups.map((groupName) => (
+            <option key={groupName} value={groupName} />
+          ))}
+        </datalist>
+        <span>
+          Optional - Group applications into collapsible sections
         </span>
       </InputGroup>
 

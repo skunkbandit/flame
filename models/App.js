@@ -41,6 +41,11 @@ const App = sequelize.define(
       allowNull: false,
       defaultValue: '',
     },
+    group: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      defaultValue: '',
+    },
   },
   {
     tableName: 'apps',

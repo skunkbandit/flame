@@ -30,6 +30,10 @@ const updateApp = asyncWrapper(async (req, res, next) => {
     body.aliases = body.aliases.trim();
   }
 
+  if (typeof body.group === 'string') {
+    body.group = body.group.trim();
+  }
+
   if (req.file) {
     body.icon = req.file.filename;
   }

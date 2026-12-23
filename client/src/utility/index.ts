@@ -1,5 +1,6 @@
 export * from './iconParser';
 export * from './localSearch';
+export * from './appGroups';
 export * from './urlParser';
 export * from './checkVersion';
 export * from './sortData';
