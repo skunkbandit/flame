@@ -15,6 +15,7 @@ const Sockets = require('./Sockets');
 
 // Utils
 const initApp = require('./utils/init');
+const { stopHealthMonitor } = require('./utils/healthMonitor');
 const Logger = require('./utils/Logger');
 const logger = new Logger();
 
@@ -49,6 +50,8 @@ const startServer = async (port = process.env.PORT || 5005) => {
 };
 
 const stopServer = async (server) => {
+  stopHealthMonitor();
+
   try {
     await schedule.gracefulShutdown();
   } catch {}

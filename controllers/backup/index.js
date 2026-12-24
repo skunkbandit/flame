@@ -11,6 +11,7 @@ const loadConfig = require('../../utils/loadConfig');
 const File = require('../../utils/File');
 const { dataPath } = require('../../utils/dataDir');
 const { resolveBoolean } = require('../../utils/authConfig');
+const { invalidateHealthCache } = require('../../utils/healthMonitor');
 
 // Allowlist of portable UI, layout, search, and theme keys (strictly excludes secrets, GPS coordinates, and host daemon settings)
 const PORTABLE_CONFIG_KEYS = new Set([
@@ -38,6 +39,7 @@ const PORTABLE_CONFIG_KEYS = new Set([
   'isKilometer',
   'weatherData',
   'hideDate',
+  'enableHealthChecks',
 ]);
 
 const appKey = (name, url) =>
@@ -573,6 +575,8 @@ const importBundle = asyncWrapper(async (req, res, next) => {
   if (normalized.customCss !== undefined) {
     await writeFile(dataPath('flame.css'), normalized.customCss);
   }
+
+  invalidateHealthCache();
 
   res.status(200).json({
     success: true,

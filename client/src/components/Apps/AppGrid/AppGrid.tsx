@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import classes from './AppGrid.module.css';
 import { Link } from 'react-router-dom';
-import { App } from '../../../interfaces/App';
+import { App, AppHealthMap } from '../../../interfaces/App';
 
 import { AppCard } from '../AppCard/AppCard';
 import { Message } from '../../UI';
@@ -16,15 +16,22 @@ interface Props {
   totalApps?: number;
   searching: boolean;
   selectedAppId?: number | null;
+  healthMap?: AppHealthMap;
+  quickJumpMap?: Record<number, number>;
+  collapsedGroups?: Set<string>;
+  onToggleGroup?: (groupKey: string) => void;
+  onAppLaunch?: (appId: number) => void;
 }
 
 export const AppGrid = (props: Props): JSX.Element => {
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() =>
+  const [internalCollapsed, setInternalCollapsed] = useState<Set<string>>(() =>
     loadCollapsedAppGroups()
   );
 
-  const toggleGroup = useCallback((groupKey: string): void => {
-    setCollapsedGroups((prev) => {
+  const activeCollapsed = props.collapsedGroups ?? internalCollapsed;
+
+  const internalToggleGroup = useCallback((groupKey: string): void => {
+    setInternalCollapsed((prev) => {
       const next = new Set(prev);
       if (next.has(groupKey)) {
         next.delete(groupKey);
@@ -36,12 +43,29 @@ export const AppGrid = (props: Props): JSX.Element => {
     });
   }, []);
 
+  const toggleGroup = props.onToggleGroup ?? internalToggleGroup;
+
   const sections = useMemo(() => {
     if (props.searching) {
       return null;
     }
     return groupAppsForDisplay(props.apps);
   }, [props.apps, props.searching]);
+
+  const renderCard = (app: App): JSX.Element => (
+    <AppCard
+      key={app.id}
+      app={app}
+      isSelected={props.selectedAppId === app.id}
+      health={props.healthMap ? props.healthMap[app.id] : undefined}
+      quickJumpNumber={
+        props.quickJumpMap && props.quickJumpMap[app.id]
+          ? props.quickJumpMap[app.id]
+          : null
+      }
+      onLaunch={props.onAppLaunch}
+    />
+  );
 
   if (props.searching || props.apps.length) {
     if (!props.apps.length) {
@@ -52,7 +76,7 @@ export const AppGrid = (props: Props): JSX.Element => {
       return (
         <div className={classes.GroupedAppSections}>
           {sections.map((section) => {
-            const isCollapsed = collapsedGroups.has(section.key);
+            const isCollapsed = activeCollapsed.has(section.key);
 
             return (
               <section
@@ -84,13 +108,7 @@ export const AppGrid = (props: Props): JSX.Element => {
 
                 {!isCollapsed && (
                   <div className={classes.AppGrid}>
-                    {section.apps.map((app: App): JSX.Element => (
-                      <AppCard
-                        key={app.id}
-                        app={app}
-                        isSelected={props.selectedAppId === app.id}
-                      />
-                    ))}
+                    {section.apps.map(renderCard)}
                   </div>
                 )}
               </section>
@@ -100,17 +118,7 @@ export const AppGrid = (props: Props): JSX.Element => {
       );
     }
 
-    return (
-      <div className={classes.AppGrid}>
-        {props.apps.map((app: App): JSX.Element => (
-          <AppCard
-            key={app.id}
-            app={app}
-            isSelected={props.selectedAppId === app.id}
-          />
-        ))}
-      </div>
-    );
+    return <div className={classes.AppGrid}>{props.apps.map(renderCard)}</div>;
   }
 
   if (props.totalApps) {

@@ -1,9 +1,11 @@
+.SearchContainer {
+  margin-bottom: 20px;
+}
+
 .SearchBar {
   width: 100%;
   padding: 10px 0;
   color: var(--color-primary);
-  /* font-size: 20px; */
-  margin-bottom: 20px;
   background-color: transparent;
   border: none;
   border-bottom: 2px solid var(--color-accent);
@@ -15,4 +17,49 @@
 .SearchBar:focus {
   opacity: 1;
   outline: none;
+}
+
+.BangHintsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.BangPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-accent);
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.18);
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.BangPill:hover,
+.BangPill:focus-visible {
+  background-color: rgba(0, 0, 0, 0.34);
+  outline: none;
+}
+
+.BangPrefix {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.BangStatus {
+  font-size: 12px;
+  color: var(--color-primary);
+  opacity: 0.8;
+}
+
+.BangActiveName {
+  color: var(--color-accent);
+  font-weight: 500;
 }

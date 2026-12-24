@@ -9,17 +9,52 @@
   width: 35px;
   height: 35px;
   margin-right: 0.5em;
+  flex-shrink: 0;
 }
 
 .AppCardDetails {
   text-transform: uppercase;
+  min-width: 0;
+}
+
+.AppTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -4px;
 }
 
 .AppCardDetails h5 {
   font-size: 1em;
   font-weight: 500;
   color: var(--color-primary);
-  margin-bottom: -4px;
+  margin: 0;
+}
+
+.HealthDotDown {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+  flex-shrink: 0;
+}
+
+.QuickJumpBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--color-accent);
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-accent);
+  background-color: rgba(0, 0, 0, 0.25);
+  flex-shrink: 0;
 }
 
 .AppCardDetails span {

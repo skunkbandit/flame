@@ -22,6 +22,7 @@ import { AppTable } from './AppTable/AppTable';
 import { State } from '../../store/reducers';
 import { bindActionCreators } from 'redux';
 import { actionCreators } from '../../store';
+import { useAppsHealth } from '../../utility';
 
 interface Props {
   searching: boolean;
@@ -31,8 +32,14 @@ export const Apps = (props: Props): JSX.Element => {
   // Get Redux state
   const {
     apps: { apps, loading, bootstrapped },
+    config: { config },
     auth: { isAuthenticated },
   } = useSelector((state: State) => state);
+
+  const healthMap = useAppsHealth(
+    Boolean(config.enableHealthChecks),
+    isAuthenticated
+  );
 
   // Get Redux action creators
   const dispatch = useDispatch();
@@ -103,7 +110,11 @@ export const Apps = (props: Props): JSX.Element => {
         {loading ? (
           <Spinner />
         ) : !showTable ? (
-          <AppGrid apps={apps} searching={props.searching} />
+          <AppGrid
+            apps={apps}
+            searching={props.searching}
+            healthMap={healthMap}
+          />
         ) : (
           <AppTable openFormForUpdating={openFormForUpdating} />
         )}

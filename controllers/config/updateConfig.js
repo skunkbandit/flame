@@ -3,6 +3,7 @@ const loadConfig = require('../../utils/loadConfig');
 const { writeFile } = require('fs/promises');
 const { dataPath } = require('../../utils/dataDir');
 const { REDACTED_SECRET_MASK } = require('../../utils/authConfig');
+const { invalidateHealthCache } = require('../../utils/healthMonitor');
 
 // @desc      Update config
 // @route     PUT /api/config/
@@ -21,6 +22,7 @@ const updateConfig = asyncWrapper(async (req, res, next) => {
   };
 
   await writeFile(dataPath('config.json'), JSON.stringify(newConfig));
+  invalidateHealthCache();
 
   res.status(200).send({
     success: true,

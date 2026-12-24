@@ -11,6 +11,7 @@ import { Bookmark, Category, NewBookmark } from '../../../interfaces';
 
 // UI
 import { ModalForm, InputGroup, Button } from '../../UI';
+import { IconPicker } from '../../UI/Forms/IconPicker/IconPicker';
 
 // CSS
 import classes from './Form.module.css';
@@ -222,31 +223,17 @@ export const BookmarksForm = ({
 
       {/* ICON */}
       {!useCustomIcon ? (
-        // mdi
-        <InputGroup>
-          <label htmlFor="icon">Bookmark Icon (optional)</label>
-          <input
-            type="text"
-            name="icon"
-            id="icon"
-            placeholder="book-open-outline"
-            value={formData.icon}
-            onChange={(e) => inputChangeHandler(e)}
-          />
-          <span>
-            Use icon name from MDI or pass a valid URL.
-            <a href="https://materialdesignicons.com/" target="blank">
-              {' '}
-              Click here for reference
-            </a>
-          </span>
-          <span
-            onClick={() => toggleUseCustomIcon(!useCustomIcon)}
-            className={classes.Switch}
-          >
-            Switch to custom icon upload
-          </span>
-        </InputGroup>
+        <IconPicker
+          id="icon"
+          name="icon"
+          label="Bookmark Icon (optional)"
+          value={formData.icon}
+          placeholder="book-open-outline"
+          onChange={(nextIcon) =>
+            setFormData((prev) => ({ ...prev, icon: nextIcon }))
+          }
+          onSwitchToUpload={() => toggleUseCustomIcon(!useCustomIcon)}
+        />
       ) : (
         // custom
         <InputGroup>

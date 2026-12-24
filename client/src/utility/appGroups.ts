@@ -61,6 +61,26 @@ export const groupAppsForDisplay = (apps: App[]): AppGroupSection[] | null => {
   return orderedSections;
 };
 
+export const getVisibleOrderedApps = (
+  apps: App[],
+  collapsedGroups?: Set<string>
+): App[] => {
+  const sections = groupAppsForDisplay(apps);
+  if (!sections) {
+    return apps;
+  }
+
+  const visible: App[] = [];
+  for (const section of sections) {
+    if (collapsedGroups && collapsedGroups.has(section.key)) {
+      continue;
+    }
+    visible.push(...section.apps);
+  }
+
+  return visible;
+};
+
 export const extractDistinctGroupNames = (apps: App[]): string[] => {
   const byKey = new Map<string, string>();
 

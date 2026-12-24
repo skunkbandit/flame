@@ -5,6 +5,7 @@ import { NewApp } from '../../../interfaces';
 import classes from './AppForm.module.css';
 
 import { ModalForm, InputGroup, Button } from '../../UI';
+import { IconPicker } from '../../UI/Forms/IconPicker/IconPicker';
 import {
   extractDistinctGroupNames,
   inputHandler,
@@ -204,32 +205,18 @@ export const AppForm = ({ modalHandler }: Props): JSX.Element => {
 
       {/* ICON */}
       {!useCustomIcon ? (
-        // use mdi icon
-        <InputGroup>
-          <label htmlFor="icon">App icon</label>
-          <input
-            type="text"
-            name="icon"
-            id="icon"
-            placeholder="book-open-outline"
-            required
-            value={formData.icon}
-            onChange={(e) => inputChangeHandler(e)}
-          />
-          <span>
-            Use icon name from MDI or pass a valid URL.
-            <a href="https://pictogrammers.com/library/mdi/" target="blank">
-              {' '}
-              Click here for reference
-            </a>
-          </span>
-          <span
-            onClick={() => toggleUseCustomIcon(!useCustomIcon)}
-            className={classes.Switch}
-          >
-            Switch to custom icon upload
-          </span>
-        </InputGroup>
+        <IconPicker
+          id="icon"
+          name="icon"
+          label="App icon"
+          value={formData.icon}
+          required
+          placeholder="book-open-outline"
+          onChange={(nextIcon) =>
+            setFormData((prev) => ({ ...prev, icon: nextIcon }))
+          }
+          onSwitchToUpload={() => toggleUseCustomIcon(!useCustomIcon)}
+        />
       ) : (
         // upload custom icon
         <InputGroup>

@@ -132,6 +132,26 @@ export const GeneralSettings = (): JSX.Element => {
           </select>
         </InputGroup>
 
+        {/* QUIET HEALTH DOT */}
+        <InputGroup>
+          <label htmlFor="enableHealthChecks">
+            Show indicator when pinned applications are unreachable
+          </label>
+          <select
+            id="enableHealthChecks"
+            name="enableHealthChecks"
+            value={formData.enableHealthChecks ? 1 : 0}
+            onChange={(e) => inputChangeHandler(e, { isBool: true })}
+          >
+            <option value={1}>True</option>
+            <option value={0}>False</option>
+          </select>
+          <span>
+            Checks saved pinned application URLs every 60s in the background and
+            shows a status dot only when an application is unreachable
+          </span>
+        </InputGroup>
+
         {/* === BOOKMARKS OPTIONS === */}
         <SettingsHeadline text="Bookmarks" />
         {/* PIN CATEGORIES */}
