@@ -7,6 +7,7 @@ const { auth, requireAuth, upload } = require('../middleware');
 const {
   createApp,
   getAllApps,
+  getAppsHealth,
   getSingleApp,
   updateApp,
   deleteApp,
@@ -17,6 +18,8 @@ router
   .route('/')
   .post(auth, requireAuth, upload, createApp)
   .get(auth, getAllApps);
+
+router.route('/health').get(auth, getAppsHealth);
 
 router
   .route('/:id')

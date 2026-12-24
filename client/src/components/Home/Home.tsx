@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Fragment } from 'react';
+import { useState, useEffect, useMemo, useCallback, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 
 // Redux
@@ -24,9 +24,16 @@ import { Header } from './Header/Header';
 
 // Utils
 import {
+  FrecencyMap,
   NavigableSearchTarget,
+  getVisibleOrderedApps,
+  loadCollapsedAppGroups,
+  loadFrecencyMap,
   rankApps,
   rankBookmarks,
+  recordLaunch,
+  saveCollapsedAppGroups,
+  useAppsHealth,
 } from '../../utility';
 
 export const Home = (): JSX.Element => {
@@ -42,13 +49,25 @@ export const Home = (): JSX.Element => {
   } = useSelector((state: State) => state);
 
   const dispatch = useDispatch();
-  const { getApps, getCategories } = bindActionCreators(
-    actionCreators,
-    dispatch
+  const { getApps, getCategories } = useMemo(
+    () => bindActionCreators(actionCreators, dispatch),
+    [dispatch]
   );
 
   const [localSearch, setLocalSearch] = useState<string>('');
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [altHeld, setAltHeld] = useState<boolean>(false);
+  const [frecencyMap, setFrecencyMap] = useState<FrecencyMap>(() =>
+    loadFrecencyMap()
+  );
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() =>
+    loadCollapsedAppGroups()
+  );
+
+  const healthMap = useAppsHealth(
+    Boolean(config.enableHealthChecks),
+    isAuthenticated
+  );
 
   const trimmedQuery = localSearch.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -67,20 +86,53 @@ export const Home = (): JSX.Element => {
     }
   }, [bookmarksBootstrapped, getCategories]);
 
-  // Derive ranked results synchronously from live state so search entered while loading never stays stale
+  const handleToggleGroup = useCallback((groupKey: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) {
+        next.delete(groupKey);
+      } else {
+        next.add(groupKey);
+      }
+      saveCollapsedAppGroups(next);
+      return next;
+    });
+  }, []);
+
+  const handleRecordTargetLaunch = useCallback(
+    (target: NavigableSearchTarget) => {
+      setFrecencyMap(recordLaunch(target.type, target.id));
+    },
+    []
+  );
+
+  const handleAppLaunch = useCallback((appId: number) => {
+    setFrecencyMap(recordLaunch('app', appId));
+  }, []);
+
+  const handleBookmarkLaunch = useCallback((bookmarkId: number) => {
+    setFrecencyMap(recordLaunch('bookmark', bookmarkId));
+  }, []);
+
+  const pinnedApps = useMemo(
+    () => apps.filter(({ isPinned }) => isPinned),
+    [apps]
+  );
+
+  // Derive ranked results synchronously from live state + local frecency tie-breaker
   const appSearchResult = useMemo(() => {
     if (!isSearching) {
       return null;
     }
-    return rankApps(apps, trimmedQuery);
-  }, [isSearching, apps, trimmedQuery]);
+    return rankApps(apps, trimmedQuery, frecencyMap);
+  }, [isSearching, apps, trimmedQuery, frecencyMap]);
 
   const matchedBookmarks = useMemo(() => {
     if (!isSearching) {
       return null;
     }
-    return rankBookmarks(categories, trimmedQuery);
-  }, [isSearching, categories, trimmedQuery]);
+    return rankBookmarks(categories, trimmedQuery, frecencyMap);
+  }, [isSearching, categories, trimmedQuery, frecencyMap]);
 
   const bookmarkSearchResult = useMemo<Category[] | null>(() => {
     if (!isSearching || !matchedBookmarks) {
@@ -103,12 +155,13 @@ export const Home = (): JSX.Element => {
 
   const showAppsSection =
     !config.hideApps &&
-    (isAuthenticated || isSearching || apps.some((a) => a.isPinned));
+    (isAuthenticated || isSearching || pinnedApps.length > 0);
 
   const showBookmarksSection =
     !config.hideCategories &&
     (isAuthenticated ||
-      (isSearching && (categories.length > 0 || (matchedBookmarks?.length ?? 0) > 0)) ||
+      (isSearching &&
+        (categories.length > 0 || (matchedBookmarks?.length ?? 0) > 0)) ||
       categories.some((c) => c.isPinned));
 
   const navigableTargets = useMemo<NavigableSearchTarget[]>(() => {
@@ -143,6 +196,52 @@ export const Home = (): JSX.Element => {
     matchedBookmarks,
   ]);
 
+  // Alt+1..9 targets: top 9 search hits while searching, or top 9 visible (non-collapsed) pinned apps otherwise
+  const quickJumpTargets = useMemo<NavigableSearchTarget[]>(() => {
+    if (isSearching) {
+      return navigableTargets.slice(0, 9);
+    }
+
+    if (!showAppsSection) {
+      return [];
+    }
+
+    return getVisibleOrderedApps(pinnedApps, collapsedGroups)
+      .slice(0, 9)
+      .map((app) => ({ type: 'app', id: app.id, url: app.url }));
+  }, [
+    isSearching,
+    navigableTargets,
+    showAppsSection,
+    pinnedApps,
+    collapsedGroups,
+  ]);
+
+  const { appQuickJumpMap, bookmarkQuickJumpMap } = useMemo(() => {
+    if (!altHeld) {
+      return {
+        appQuickJumpMap: undefined,
+        bookmarkQuickJumpMap: undefined,
+      };
+    }
+
+    const appMap: Record<number, number> = {};
+    const bmMap: Record<number, number> = {};
+
+    quickJumpTargets.forEach((target, idx) => {
+      if (target.type === 'app') {
+        appMap[target.id] = idx + 1;
+      } else {
+        bmMap[target.id] = idx + 1;
+      }
+    });
+
+    return {
+      appQuickJumpMap: appMap,
+      bookmarkQuickJumpMap: bmMap,
+    };
+  }, [altHeld, quickJumpTargets]);
+
   const activeTarget =
     navigableTargets.length > 0
       ? navigableTargets[Math.min(selectedIndex, navigableTargets.length - 1)]
@@ -154,8 +253,11 @@ export const Home = (): JSX.Element => {
         <SearchBar
           setLocalSearch={setLocalSearch}
           navigableTargets={navigableTargets}
+          quickJumpTargets={quickJumpTargets}
           selectedIndex={selectedIndex}
           setSelectedIndex={setSelectedIndex}
+          onTargetLaunch={handleRecordTargetLaunch}
+          onAltHoldChange={setAltHeld}
         />
       ) : (
         <div></div>
@@ -165,7 +267,7 @@ export const Home = (): JSX.Element => {
 
       {!isAuthenticated &&
       !isSearching &&
-      !apps.some((a) => a.isPinned) &&
+      pinnedApps.length === 0 &&
       !categories.some((c) => c.isPinned) ? (
         <Message>
           Welcome to Flame! Go to <Link to="/settings/app">/settings</Link>,
@@ -182,16 +284,17 @@ export const Home = (): JSX.Element => {
             <Spinner />
           ) : (
             <AppGrid
-              apps={
-                !appSearchResult
-                  ? apps.filter(({ isPinned }) => isPinned)
-                  : appSearchResult
-              }
+              apps={!appSearchResult ? pinnedApps : appSearchResult}
               totalApps={apps.length}
               searching={isSearching}
               selectedAppId={
                 activeTarget?.type === 'app' ? activeTarget.id : null
               }
+              healthMap={healthMap}
+              quickJumpMap={appQuickJumpMap}
+              collapsedGroups={collapsedGroups}
+              onToggleGroup={handleToggleGroup}
+              onAppLaunch={handleAppLaunch}
             />
           )}
           <div className={classes.HomeSpace}></div>
@@ -220,15 +323,18 @@ export const Home = (): JSX.Element => {
               selectedBookmarkId={
                 activeTarget?.type === 'bookmark' ? activeTarget.id : null
               }
+              quickJumpMap={bookmarkQuickJumpMap}
+              onBookmarkLaunch={handleBookmarkLaunch}
             />
           )}
+          <div className={classes.HomeSpace}></div>
         </Fragment>
       ) : (
         <></>
       )}
 
       <Link to="/settings" className={classes.SettingsButton}>
-        <Icon icon="mdiCog" color="var(--color-background)" />
+        <Icon icon="mdiCog" color="var(--color-primary)" />
       </Link>
     </Container>
   );

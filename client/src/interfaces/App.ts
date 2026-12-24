@@ -15,3 +15,11 @@ export interface App extends Model, NewApp {
   isPinned: boolean;
   iconPath?: string | null;
 }
+
+export interface AppHealthStatus {
+  ok: boolean;
+  reason?: string;
+  checkedAt: string;
+}
+
+export type AppHealthMap = Record<number, AppHealthStatus>;

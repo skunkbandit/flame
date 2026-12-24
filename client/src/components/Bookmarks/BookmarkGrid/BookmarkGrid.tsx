@@ -13,6 +13,8 @@ interface Props {
   searching: boolean;
   fromHomepage?: boolean;
   selectedBookmarkId?: number | null;
+  quickJumpMap?: Record<number, number>;
+  onBookmarkLaunch?: (bookmarkId: number) => void;
 }
 
 export const BookmarkGrid = (props: Props): JSX.Element => {
@@ -22,6 +24,8 @@ export const BookmarkGrid = (props: Props): JSX.Element => {
     searching,
     fromHomepage = false,
     selectedBookmarkId = null,
+    quickJumpMap,
+    onBookmarkLaunch,
   } = props;
 
   let bookmarks: JSX.Element;
@@ -38,6 +42,8 @@ export const BookmarkGrid = (props: Props): JSX.Element => {
                 category={category}
                 fromHomepage={fromHomepage}
                 selectedBookmarkId={selectedBookmarkId}
+                quickJumpMap={quickJumpMap}
+                onBookmarkLaunch={onBookmarkLaunch}
                 key={category.id}
               />
             )

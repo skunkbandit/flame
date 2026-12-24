@@ -2,6 +2,7 @@ const asyncWrapper = require('../../middleware/asyncWrapper');
 const App = require('../../models/App');
 const ErrorResponse = require('../../utils/ErrorResponse');
 const { attachIconPath } = require('../../utils/resolveMdiPath');
+const { invalidateHealthCache } = require('../../utils/healthMonitor');
 
 // @desc      Update app
 // @route     PUT /api/apps/:id
@@ -39,6 +40,7 @@ const updateApp = asyncWrapper(async (req, res, next) => {
   }
 
   app = await app.update(body);
+  invalidateHealthCache();
 
   res.status(200).json({
     success: true,

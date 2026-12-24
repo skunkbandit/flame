@@ -3,6 +3,7 @@ const App = require('../../models/App');
 const loadConfig = require('../../utils/loadConfig');
 const { resolveBoolean } = require('../../utils/authConfig');
 const { attachIconPath } = require('../../utils/resolveMdiPath');
+const { invalidateHealthCache } = require('../../utils/healthMonitor');
 
 // @desc      Create new app
 // @route     POST /api/apps
@@ -32,6 +33,7 @@ const createApp = asyncWrapper(async (req, res, next) => {
     ...body,
     isPinned: resolveBoolean(body.isPinned, pinAppsByDefault),
   });
+  invalidateHealthCache();
 
   res.status(201).json({
     success: true,

@@ -1,4 +1,5 @@
 import { App, Bookmark, Category } from '../interfaces';
+import { computeFrecencyScore, frecencyKey, FrecencyMap } from './frecency';
 
 export interface NavigableSearchTarget {
   type: 'app' | 'bookmark';
@@ -95,11 +96,19 @@ export const scoreSearchMatch = (
   return null;
 };
 
-export const rankApps = (apps: App[], query: string): App[] => {
+export const rankApps = (
+  apps: App[],
+  query: string,
+  frecency?: FrecencyMap,
+  now: number = Date.now()
+): App[] => {
   return apps
     .map((app, index) => ({
       app,
       index,
+      frecencyScore: frecency
+        ? computeFrecencyScore(frecency[frecencyKey('app', app.id)], now)
+        : 0,
       score: scoreSearchMatch(query, {
         name: app.name,
         aliases: app.aliases,
@@ -109,12 +118,22 @@ export const rankApps = (apps: App[], query: string): App[] => {
       }),
     }))
     .filter(
-      (entry): entry is { app: App; index: number; score: number } =>
-        entry.score !== null
+      (
+        entry
+      ): entry is {
+        app: App;
+        index: number;
+        frecencyScore: number;
+        score: number;
+      } => entry.score !== null
     )
     .sort((a, b) => {
       if (a.score !== b.score) {
         return a.score - b.score;
+      }
+
+      if (b.frecencyScore !== a.frecencyScore) {
+        return b.frecencyScore - a.frecencyScore;
       }
 
       const pinDiff = (b.app.isPinned ? 1 : 0) - (a.app.isPinned ? 1 : 0);
@@ -129,9 +148,16 @@ export const rankApps = (apps: App[], query: string): App[] => {
 
 export const rankBookmarks = (
   categories: Category[],
-  query: string
+  query: string,
+  frecency?: FrecencyMap,
+  now: number = Date.now()
 ): Bookmark[] => {
-  const entries: { bookmark: Bookmark; index: number; score: number }[] = [];
+  const entries: {
+    bookmark: Bookmark;
+    index: number;
+    frecencyScore: number;
+    score: number;
+  }[] = [];
   let index = 0;
 
   for (const category of categories) {
@@ -144,13 +170,33 @@ export const rankBookmarks = (
       });
 
       if (score !== null) {
-        entries.push({ bookmark, index, score });
+        entries.push({
+          bookmark,
+          index,
+          frecencyScore: frecency
+            ? computeFrecencyScore(
+                frecency[frecencyKey('bookmark', bookmark.id)],
+                now
+              )
+            : 0,
+          score,
+        });
       }
       index += 1;
     }
   }
 
   return entries
-    .sort((a, b) => (a.score !== b.score ? a.score - b.score : a.index - b.index))
+    .sort((a, b) => {
+      if (a.score !== b.score) {
+        return a.score - b.score;
+      }
+
+      if (b.frecencyScore !== a.frecencyScore) {
+        return b.frecencyScore - a.frecencyScore;
+      }
+
+      return a.index - b.index;
+    })
     .map((entry) => entry.bookmark);
 };

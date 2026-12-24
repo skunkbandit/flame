@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -17,7 +18,14 @@ const { createTestClient } = require('./helpers/httpClient');
 
 let client;
 
+const tsModuleCache = new Map();
+
 const loadClientUtilityTs = (fileName) => {
+  const normalized = fileName.endsWith('.ts') ? fileName : `${fileName}.ts`;
+  if (tsModuleCache.has(normalized)) {
+    return tsModuleCache.get(normalized);
+  }
+
   const ts = require('../client/node_modules/typescript');
   const sourcePath = path.join(
     __dirname,
@@ -25,7 +33,7 @@ const loadClientUtilityTs = (fileName) => {
     'client',
     'src',
     'utility',
-    fileName
+    normalized
   );
   const tsSource = fs.readFileSync(sourcePath, 'utf-8');
   const { outputText } = ts.transpileModule(tsSource, {
@@ -36,15 +44,25 @@ const loadClientUtilityTs = (fileName) => {
   });
 
   const mod = { exports: {} };
+  tsModuleCache.set(normalized, mod.exports);
+
+  const localRequire = (specifier) => {
+    if (specifier.startsWith('./')) {
+      return loadClientUtilityTs(specifier.slice(2));
+    }
+    return require(specifier);
+  };
+
   const fn = vm.runInThisContext(
     `(function(exports, require, module) { ${outputText} })`
   );
-  fn(mod.exports, require, mod);
+  fn(mod.exports, localRequire, mod);
   return mod.exports;
 };
 
 const loadLocalSearchTs = () => loadClientUtilityTs('localSearch.ts');
 const loadAppGroupsTs = () => loadClientUtilityTs('appGroups.ts');
+const loadFrecencyTs = () => loadClientUtilityTs('frecency.ts');
 
 test.before(async () => {
   client = await createTestClient(startServer, stopServer);
@@ -229,6 +247,78 @@ test('appGroups partitions grouped apps cleanly, preserves flat layout when ungr
   assert.deepEqual(
     infraDns.map((a) => a.id),
     [3]
+  );
+
+  // Visible ordered apps follow grouped section order and skip collapsed sections
+  const { getVisibleOrderedApps } = loadAppGroupsTs();
+  assert.deepEqual(
+    getVisibleOrderedApps(mixedApps).map((a) => a.id),
+    [1, 3, 4, 2]
+  );
+  assert.deepEqual(
+    getVisibleOrderedApps(mixedApps, new Set(['infrastructure'])).map(
+      (a) => a.id
+    ),
+    [4, 2]
+  );
+});
+
+test('frecency breaks ties within equal match tiers without overriding exact aliases', () => {
+  const { rankApps } = loadLocalSearchTs();
+  const { computeFrecencyScore, frecencyKey } = loadFrecencyTs();
+
+  const now = 1_800_000_000_000;
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  assert.equal(computeFrecencyScore({ count: 10, lastUsed: now - 1000 }, now), 10);
+  assert.equal(
+    computeFrecencyScore({ count: 10, lastUsed: now - 3 * dayMs }, now),
+    7
+  );
+  assert.equal(
+    computeFrecencyScore({ count: 10, lastUsed: now - 15 * dayMs }, now),
+    4
+  );
+  assert.equal(
+    computeFrecencyScore({ count: 10, lastUsed: now - 60 * dayMs }, now),
+    2
+  );
+
+  const candidates = [
+    {
+      id: 10,
+      name: 'Paper Archive',
+      url: 'https://docs.example.test',
+      aliases: '',
+      isPinned: true,
+    },
+    {
+      id: 11,
+      name: 'Package Registry',
+      url: 'https://packages.example.test',
+      aliases: '',
+      isPinned: true,
+    },
+    {
+      id: 12,
+      name: 'Photo Vault',
+      url: 'https://photos.example.test',
+      aliases: 'pa',
+      isPinned: true,
+    },
+  ];
+
+  const frecency = {
+    [frecencyKey('app', 11)]: { count: 12, lastUsed: now - 5_000 },
+    [frecencyKey('app', 10)]: { count: 2, lastUsed: now - 10 * dayMs },
+  };
+
+  // Query "pa": Photo Vault has exact alias "pa" (score 0) so it still wins #1;
+  // Package Registry beats Paper Archive on frecency tie-break among score-3 prefix hits.
+  const rankedPa = rankApps(candidates, 'pa', frecency, now);
+  assert.deepEqual(
+    rankedPa.map((a) => a.id),
+    [12, 11, 10]
   );
 });
 
@@ -448,4 +538,198 @@ test('persists aliases and performs secret-free export + dry-run preview + trans
   assert.equal(cfgAfterImport.WEATHER_API_KEY, 'private-weather-secret');
   assert.equal(cfgAfterImport.dockerHost, '127.0.0.1:1');
   assert.equal(cfgAfterImport.lat, 48.8566);
+});
+
+test('MDI icon search endpoint ranks icons, clamps limits, and round-trips slugs cleanly', async () => {
+  const starterRes = await request('/api/icons?limit=999');
+  assert.equal(starterRes.status, 200);
+  const starters = (await starterRes.json()).data;
+  assert.ok(Array.isArray(starters));
+  assert.ok(starters.length > 0 && starters.length <= 48);
+
+  const searchRes = await request('/api/icons?q=home&limit=8');
+  assert.equal(searchRes.status, 200);
+  const hits = (await searchRes.json()).data;
+  assert.equal(hits.length, 8);
+  assert.equal(hits[0].name, 'home');
+  assert.match(hits[0].path, /^M/);
+
+  for (const hit of hits) {
+    const singleRes = await request(`/api/icons/${encodeURIComponent(hit.name)}`);
+    assert.equal(singleRes.status, 200);
+    const single = (await singleRes.json()).data;
+    assert.equal(single.path, hit.path);
+  }
+});
+
+test('opt-in quiet health monitor enforces anti-SSRF URL rules, stays idle when disabled, and respects visibility', async () => {
+  const { normalizeHttpProbeUrl } = require('../utils/healthMonitor');
+
+  // Anti-SSRF URL sanitizer unit checks
+  assert.equal(normalizeHttpProbeUrl('steam://rungameid/10'), null);
+  assert.equal(normalizeHttpProbeUrl('javascript:alert(1)'), null);
+  assert.equal(normalizeHttpProbeUrl('file:///etc/passwd'), null);
+  assert.equal(
+    normalizeHttpProbeUrl('http://169.254.169.254/latest/meta-data/'),
+    null
+  );
+  assert.equal(
+    normalizeHttpProbeUrl('http://metadata.google.internal/computeMetadata/v1/'),
+    null
+  );
+
+  const stripped = normalizeHttpProbeUrl(
+    'http://user:secret@service.example.test:8080/status#frag'
+  );
+  assert.ok(stripped);
+  assert.equal(stripped.username, '');
+  assert.equal(stripped.password, '');
+  assert.equal(stripped.hash, '');
+  assert.equal(stripped.href, 'http://service.example.test:8080/status');
+
+  // Spin up ephemeral local mock upstream
+  let upstreamHits = 0;
+  const upstream = http.createServer((req, res) => {
+    upstreamHits += 1;
+    if (req.url === '/ok') {
+      res.writeHead(200);
+      res.end('ok');
+    } else if (req.url === '/sso') {
+      res.writeHead(302, { Location: 'https://sso.example.test/login' });
+      res.end();
+    } else if (req.url === '/head-hostile') {
+      if (req.method === 'HEAD') {
+        res.writeHead(500);
+        res.end();
+      } else {
+        res.writeHead(200);
+        res.end('get-ok');
+      }
+    } else {
+      res.writeHead(502);
+      res.end('bad gateway');
+    }
+  });
+
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamPort = upstream.address().port;
+
+  try {
+    const token = await loginAsAdmin();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      'Authorization-Flame': `Bearer ${token}`,
+    };
+
+    const createTestApp = async (payload) => {
+      const r = await request('/api/apps', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(payload),
+      });
+      assert.equal(r.status, 201);
+      return (await r.json()).data;
+    };
+
+    const okApp = await createTestApp({
+      name: 'Healthy App',
+      url: `http://127.0.0.1:${upstreamPort}/ok`,
+      icon: 'server',
+      isPinned: true,
+      isPublic: 1,
+    });
+    const ssoApp = await createTestApp({
+      name: 'SSO Protected App',
+      url: `http://127.0.0.1:${upstreamPort}/sso`,
+      icon: 'shield-lock',
+      isPinned: true,
+      isPublic: 1,
+    });
+    const headHostileApp = await createTestApp({
+      name: 'GET Fallback App',
+      url: `http://127.0.0.1:${upstreamPort}/head-hostile`,
+      icon: 'web',
+      isPinned: true,
+      isPublic: 1,
+    });
+    const downPublicApp = await createTestApp({
+      name: 'Down Public App',
+      url: `http://127.0.0.1:${upstreamPort}/bad-gateway`,
+      icon: 'alert',
+      isPinned: true,
+      isPublic: 1,
+    });
+    const downPrivateApp = await createTestApp({
+      name: 'Down Private App',
+      url: `http://127.0.0.1:${upstreamPort}/bad-gateway`,
+      icon: 'lock',
+      isPinned: true,
+      isPublic: 0,
+    });
+    const unpinnedDownApp = await createTestApp({
+      name: 'Unpinned Down App',
+      url: `http://127.0.0.1:${upstreamPort}/bad-gateway`,
+      icon: 'pin-off',
+      isPinned: false,
+      isPublic: 1,
+    });
+    const steamApp = await createTestApp({
+      name: 'Steam Shortcut',
+      url: 'steam://rungameid/730',
+      icon: 'gamepad',
+      isPinned: true,
+      isPublic: 1,
+    });
+
+    // 1. Default disabled: zero outbound probes
+    const disabledRes = await request('/api/apps/health');
+    assert.equal(disabledRes.status, 200);
+    const disabledData = (await disabledRes.json()).data;
+    assert.equal(disabledData.enabled, false);
+    assert.deepEqual(disabledData.statuses, {});
+    assert.equal(upstreamHits, 0);
+
+    // 2. Enable opt-in health checks
+    const enableRes = await request('/api/config', {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({ enableHealthChecks: true }),
+    });
+    assert.equal(enableRes.status, 200);
+
+    // Guest health view: public pinned HTTP apps only, no diagnostic reason leaked
+    const guestHealthRes = await request('/api/apps/health');
+    assert.equal(guestHealthRes.status, 200);
+    const guestHealth = (await guestHealthRes.json()).data;
+    assert.equal(guestHealth.enabled, true);
+    assert.equal(guestHealth.statuses[okApp.id]?.ok, true);
+    assert.equal(guestHealth.statuses[ssoApp.id]?.ok, true);
+    assert.equal(guestHealth.statuses[headHostileApp.id]?.ok, true);
+    assert.equal(guestHealth.statuses[downPublicApp.id]?.ok, false);
+    assert.equal('reason' in guestHealth.statuses[downPublicApp.id], false);
+    assert.equal(downPrivateApp.id in guestHealth.statuses, false);
+    assert.equal(unpinnedDownApp.id in guestHealth.statuses, false);
+    assert.equal(steamApp.id in guestHealth.statuses, false);
+
+    // Authenticated health view: includes private pinned apps + diagnostic reason
+    const adminHealthRes = await request('/api/apps/health', {
+      headers: { 'Authorization-Flame': `Bearer ${token}` },
+    });
+    assert.equal(adminHealthRes.status, 200);
+    const adminHealth = (await adminHealthRes.json()).data;
+    assert.equal(adminHealth.statuses[downPublicApp.id]?.reason, 'HTTP 502');
+    assert.equal(adminHealth.statuses[downPrivateApp.id]?.ok, false);
+    assert.equal(adminHealth.statuses[downPrivateApp.id]?.reason, 'HTTP 502');
+
+    // Disable again and confirm monitor clears
+    await request('/api/config', {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({ enableHealthChecks: false }),
+    });
+    const reDisabled = (await (await request('/api/apps/health')).json()).data;
+    assert.equal(reDisabled.enabled, false);
+  } finally {
+    await new Promise((resolve) => upstream.close(resolve));
+  }
 });

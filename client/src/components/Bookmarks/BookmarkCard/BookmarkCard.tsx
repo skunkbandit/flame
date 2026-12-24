@@ -12,16 +12,31 @@ import { Bookmark, Category } from '../../../interfaces';
 // Other
 import classes from './BookmarkCard.module.css';
 import { Icon } from '../../UI';
-import { iconParser, isImage, isSvg, isUrl, urlParser } from '../../../utility';
+import {
+  iconParser,
+  isImage,
+  isSvg,
+  isUrl,
+  recordLaunch,
+  urlParser,
+} from '../../../utility';
 
 interface Props {
   category: Category;
   fromHomepage?: boolean;
   selectedBookmarkId?: number | null;
+  quickJumpMap?: Record<number, number>;
+  onBookmarkLaunch?: (bookmarkId: number) => void;
 }
 
 export const BookmarkCard = (props: Props): JSX.Element => {
-  const { category, fromHomepage = false, selectedBookmarkId = null } = props;
+  const {
+    category,
+    fromHomepage = false,
+    selectedBookmarkId = null,
+    quickJumpMap,
+    onBookmarkLaunch,
+  } = props;
   const selectedRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -96,6 +111,10 @@ export const BookmarkCard = (props: Props): JSX.Element => {
           }
 
           const isSelected = selectedBookmarkId === bookmark.id;
+          const quickJumpNum =
+            quickJumpMap && quickJumpMap[bookmark.id]
+              ? quickJumpMap[bookmark.id]
+              : null;
 
           return (
             <a
@@ -104,11 +123,23 @@ export const BookmarkCard = (props: Props): JSX.Element => {
               target={config.bookmarksSameTab ? '' : '_blank'}
               rel="noreferrer"
               aria-current={isSelected ? 'true' : undefined}
+              onClick={() => {
+                if (onBookmarkLaunch) {
+                  onBookmarkLaunch(bookmark.id);
+                } else {
+                  recordLaunch('bookmark', bookmark.id);
+                }
+              }}
               className={isSelected ? classes.BookmarkSelected : ''}
               key={`bookmark-${bookmark.id}`}
             >
               {bookmark.icon && iconEl}
-              {bookmark.name}
+              <span>{bookmark.name}</span>
+              {quickJumpNum !== null && (
+                <span className={classes.QuickJumpBadge} aria-hidden="true">
+                  {quickJumpNum}
+                </span>
+              )}
             </a>
           );
         })}
